@@ -184,7 +184,7 @@ def butte(cx,cy,R,H):
     f.append(tuple(m_*n+i for i in range(n))); obj("butte",v,f,mesa)
 for a in ((-22,70,6,15),(-8,86,4,12),(19,66,7,13),(33,80,9,18),(7,98,5,9)): butte(*a)
 # salt mountain: core plus thousands of crystals
-salt=pmat("salt",[(.36,"#b9b0bd"),(.52,"#ded5cb"),(.7,"#f3ece0")],4,bump=1,bdist=.05,rough=.45)
+salt=pmat("salt",[(.34,"#d3cbd6"),(.5,"#f1ebe4"),(.7,"#fffaf0")],4,bump=1,bdist=.05,rough=.45,emit=.07)
 SX,SY,SR,SH=1.35,2.5,1.3,2.25
 def cr(t): return SR*(1-t)**1.2+.03
 n,m_=72,48; v=[];f=[]
@@ -199,7 +199,7 @@ obj("salt",v,f,salt)
 cm=bpy.data.meshes.new("cry"); cm.from_pydata([(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)],[],[(0,2,4),(2,1,4),(1,3,4),(3,0,4),(2,0,5),(1,2,5),(3,1,5),(0,3,5)]); cm.materials.append(salt)
 for _ in range(2600):
     t=random.random()**1.6; a=random.uniform(0,6.28); r=cr(t)*random.uniform(.93,1.06)+(random.random()**3*.6 if t<.04 else 0)
-    o=inst(cm,(SX+math.cos(a)*r,SY+math.sin(a)*r,max(.01,SH*t)),random.uniform(.012,.045)); o.rotation_euler=(random.random()*3,random.random()*3,random.random()*3)
+    o=inst(cm,(SX+math.cos(a)*r,SY+math.sin(a)*r,max(.01,SH*t)),random.uniform(.01,.034)); o.rotation_euler=(random.random()*3,random.random()*3,random.random()*3)
 # props: trough, barrel, sacks
 for dx,dy,w,d in ((0,-.22,1.3,.06),(0,.22,1.3,.06),(-.66,0,.06,.5),(.66,0,.06,.5)):
     for zz in (.27,.43): plank((-1.6+dx,1.6+dy,zz),(w,d,.15),random.choice(wm))
