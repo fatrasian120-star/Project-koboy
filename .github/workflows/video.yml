@@ -2,7 +2,7 @@ name: Render video
 on:
   workflow_dispatch:
   push:
-    paths: [anim.py, scene.py, subs.py, audio/**, .github/workflows/video.yml]
+    paths: [anim.py, build.py, scene.py, subs.py, audio/**, .github/workflows/video.yml]
 permissions:
   contents: write
 jobs:
