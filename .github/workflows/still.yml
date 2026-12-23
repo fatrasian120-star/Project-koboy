@@ -2,7 +2,7 @@ name: Render still
 on:
   workflow_dispatch:
   push:
-    paths: [world.py, "kit/**", .github/workflows/still.yml]
+    paths: [world.py, .github/workflows/still.yml]
 permissions:
   contents: write
 jobs:
