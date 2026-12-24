@@ -261,6 +261,16 @@ def hat(pn, sp, tilt=0.0):
     k = sp.get("hat"); c = sp.get("hat_col", "#6a4426"); ca, sa = math.cos(tilt), math.sin(tilt)
     def T(x, y): return (x * ca - y * sa, x * sa + y * ca)
     if k is None: return
+    if k == "peci":
+        pm = pn.shape([T(-0.82, -0.66), T(-0.72, -1.36), T(0.0, -1.46), T(0.76, -1.34), T(0.86, -0.66), T(0, -0.56)], pn.grad("#34303a", "#0c0b10", T(-0.6, -1.3), T(0.6, -0.7)), lw=0.05, n=12)
+        pn.blob([T(-0.62, -0.8), T(-0.5, -0.82), T(-0.46, -1.26), T(-0.6, -1.24)], "#ffffff", clip=pm, n=0, opacity=0.16)
+        return
+    if k == "sanggul":
+        hc = sp.get("hair", "#1c1416")
+        pn.ell(*T(0.72, -1.02), 0.46, 0.42, hc, lw=0.05)
+        pn.shape([T(-1.06, -0.12), T(-0.98, -0.78), T(-0.5, -1.08), T(0.2, -1.12), T(0.8, -0.86), T(1.06, -0.2), T(0.86, -0.34), T(0.55, -0.68), T(0.0, -0.76), T(-0.6, -0.66), T(-0.9, -0.34)], hc, lw=0.05, n=14)
+        pn.ell(*T(0.5, -1.28), 0.13, 0.13, "#f2c53a", lw=0.035)
+        return
     if k in ("cowboy", "straw", "flat"):
         wide = {"cowboy": 1.62, "straw": 1.75, "flat": 1.4}[k]
         by = -0.72
@@ -358,6 +368,14 @@ def person(cv, ox, oy, R, sp, pose=None):
     if sp.get("coat"): coat(pn, mb, sp, x0, x1, y0, y1)
     else: overalls_shirt(pn, mb, sp, x0, x1, y0, y1)
     if sp.get("watch"): watch_chain(pn, mb, bx, y0 + 1.05)
+    if sp.get("sarung"):
+        c = sp["sarung"]
+        sm = pn.shape([(x0 + 0.02, y1 - 0.45), (x1 - 0.02, y1 - 0.45), (x1 + 0.1, y1 + 1.3), (bx, y1 + 1.36), (x0 - 0.1, y1 + 1.3)], pn.grad(mix(c, "#ffffff", 0.12), mix(c, "#000000", 0.28), (x0, y1), (x1, y1 + 1.3)), lw=0.05, n=0)
+        for k_ in range(5):
+            xx = x0 + 0.1 + k_ * (x1 - x0 - 0.2) / 4; pn.line([(xx, y1 - 0.45), (xx, y1 + 1.34)], 0.035, sp.get("motif", "#e8d8a0"), clip=sm, opacity=0.55)
+        for k_ in range(5):
+            yy = y1 - 0.2 + k_ * 0.33; pn.line([(x0 - 0.1, yy), (x1 + 0.1, yy)], 0.035, sp.get("motif", "#e8d8a0"), clip=sm, opacity=0.55)
+        pn.line([(x0 + 0.04, y1 - 0.42), (x1 - 0.04, y1 - 0.42)], 0.07, mix(c, "#000000", 0.45))
     shade(pn, mb, x0 + 0.05, (y0 + y1) / 2, 0.25, 1.2, 0.3); shade(pn, mb, x1 - 0.02, (y0 + y1) / 2, 0.2, 1.1, 0.25)
     reink(pn)
     if sp.get("bandana"): bandana(pn, sp, y0)
@@ -382,6 +400,8 @@ def person(cv, ox, oy, R, sp, pose=None):
 
 # ------------------------------------------------------------------ the roles
 ROLES = {
+    "kabayan": dict(hat="peci", shirt="#efe9da", sarung="#2f7a55", base="#3a2c24", hair="#1c1416", blush=True, bodyw=0.6),
+    "ibu": dict(hat="sanggul", shirt="#b83f78", sarung="#6b3a1f", motif="#f0c870", base="#7a4a34", hair="#1c1416", blush=True, bodyw=0.6),
     # HE: the cattle dealer. Brown wide-brim hat, long dusty duster coat, toothpick, sly smirk, stubble.
     "he": dict(hat="cowboy", hat_col="#7a5230", band="#3a2414", coat="#a8865a", coat_kind="duster", shirt="#d8c8a8", vest="#5a3a26",
                base="#4a3a2a", toothpick=True, stubble=True, hair="#3a2a20", hair_front=[(-1.1, -0.6), (-0.6, -0.72), (-0.75, -0.4), (-1.05, -0.2)], seed=11),

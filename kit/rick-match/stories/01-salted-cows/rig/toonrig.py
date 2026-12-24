@@ -278,7 +278,7 @@ class Toon:
             tk = self.talk.get(int(round(f)))
             if tk:
                 V["mo_open"] = tk["o"]; V["mo_wide"] = tk["w"]; V["mo_teeth"] = max(V["mo_teeth"] * 0.5, tk["t"])
-                V["mo_smile"] = max(0.55, V["mo_smile"]) * (1.0 - 0.3 * tk["o"])   # rk4: Rick talks through the crescent the whole line   # r5 v3: Rick talks through a crescent grin; only the loudest syllables round into a yell
+                V["mo_smile"] = V["mo_smile"] if V["mo_smile"] < -0.2 else max(0.55, V["mo_smile"]) * (1.0 - 0.3 * tk["o"])   # rk4: Rick talks through the crescent the whole line   # r5 v3: Rick talks through a crescent grin; only the loudest syllables round into a yell
                 V["hdy"] += 0.05 * tk["o"] - 0.03 * tk["acc"]; V["tilt"] += 2.5 * tk["acc"]; V["hsq"] *= 1.0 + 0.04 * tk["o"]
             bl = max([max(0.0, 1 - abs(f - b) / 1.6) for b in blinks] + [0.0]); bl = min(1.0, bl * 1.6)   # r3e: quicker, fully shut at the middle
             if bl > 0 and V["eo"] > 0.2: V["eo"] *= (1 - bl); V["arc"] = min(V["arc"], -0.6 * bl)
