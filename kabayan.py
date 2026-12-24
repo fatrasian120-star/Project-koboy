@@ -9,7 +9,7 @@ exec(src[:P[0]]); G=compile(src[P[0]:P[1]],"g","exec"); SC=compile(src[P[1]:P[2]
 exec(src[P[-1]:].replace("cam.dof.aperture_fstop=2.4","cam.dof.aperture_fstop=2.8"))
 import toonparts as TP
 for role in ("kabayan","ibu"): TP.parts(role)
-CUT=[0,5.1,9.8,13.0,16.3,21.3,26.2,31.1,33.3,36.6,39.2,44.0,47.7,48.9]
+CUT=[0,5.1,9.8,13.0,16.3,21.3,26.2,31.1,33.3,36.6,39.2,44.0,49.1,50.6]
 LOC=["home","home","road","road","kebun","river","river","river","home","home","home","home","river"]
 OX={"home":0,"road":600,"kebun":1200,"river":1800}
 def shot(f):
@@ -131,7 +131,7 @@ tc=nt.nodes.new("ShaderNodeTexCoord"); sp_=nt.nodes.new("ShaderNodeSeparateXYZ")
 e[0].color=lin("#e8f0d8"); e[1].position=.55; e[1].color=lin("#2577c8"); x_=e.new(.16); x_.color=lin("#9fd4ee")
 nt.links.new(tc.outputs["Generated"],sp_.inputs[0]); nt.links.new(sp_.outputs["Z"],rp.inputs[0]); nt.links.new(rp.outputs[0],bg.inputs["Color"]); bg.inputs["Strength"].default_value=.95
 # ---------- props ----------
-fruit=jackfruit((0,0,-9),.95)
+fruit=jackfruit((0,0,-9),.82)
 snail=empty((0,0,-9)); sk=mat("snl","#d9b98a")
 mesh_ball((0,0,.05),.07,sk,(2.4,1,.8),snail)
 for k,r_ in enumerate((.13,.095,.06,.03)): mesh_ball((-.02,-.01*k,.17),r_,mat("sh%d"%k,("#8a4a24","#c47a34")[k%2]),(1,.55+.12*k,1),snail)
@@ -146,6 +146,7 @@ def text(s,m,size):
 red=mat("red3","#e0332a"); dk=mat("dk3","#1c1830")
 zz=[text("Z",white,.22+.07*k) for k in range(3)]; bang=text("!!",red,.55); ask=text("?",yellow,.6); plak=text("PLAK!",red,.45)
 splash=[mesh_ball((0,0,-9),.04,white,sub=1) for _ in range(24)]
+DUST=[mesh_ball((0,0,-9),.055,mat("dust","#d9b487"),sub=2) for _ in range(14)]
 BUTT=[]
 for k in range(3):
     r_=empty((0,0,-9)); m_=mat("bt%d"%k,("#f2a93a","#e86aa0","#f4e05a")[k])
@@ -156,9 +157,9 @@ wv=wave.open(os.path.join(HERE,"audio/kabayan.wav")); sr=wv.getframerate(); a_=n
 FPS=24; N=int(CUT[-1]*FPS)
 rms=np.array([np.sqrt(np.mean(a_[int(i*sr/FPS):int((i+1)*sr/FPS)]**2)+1) if int(i*sr/FPS)<len(a_) else 0 for i in range(N)])
 ref=np.percentile(rms,95); op=np.clip((rms-ref*.08)/(ref*.92),0,1)
-TALK={"kab":[(19.9,21.0),(26.4,30.7),(40.3,43.9)],"ibu":[(6.9,9.6),(37.8,38.9)]}
+TALK={"kab":[(19.9,21.0),(26.4,30.7),(40.3,43.9),(48.35,48.9)],"ibu":[(6.9,9.6),(37.8,38.9)]}
 #        0 sleep       1 wake          2 walk            3 snail       4 lift         5 idea       6 talk        7 float      8 sleep2     9 ask        10 grumble    11 facepalm    12 end
-KAB={0:(-.62,.55),1:(-.62,.55),2:((-1.6,.4),(.2,.4)),3:((-.9,.6),(-.2,.6)),4:(-.05,.55),5:(-.55,.7),6:(-.65,.8),7:(-.75,.7),8:((1.4,.2),(-.62,.55)),9:(-.55,.3),10:(-.55,.3),11:(-.6,.3),12:None}
+KAB={0:(-.62,.55),1:(-.62,.55),2:((-1.6,.4),(.2,.4)),3:((-.9,.6),(-.2,.6)),4:(-.05,.62),5:(-.55,.7),6:(-.65,.8),7:(-.75,.7),8:((1.4,.2),(-.62,.55)),9:(-.55,.3),10:(-.55,.3),11:(-.6,.3),12:None}
 IBU={1:((1.5,1.6),(.55,1.0)),8:None,9:((1.4,.5),(.55,.3)),10:(.55,.3),11:(.5,.3),12:None}
 def place(tab,name):
     def f_(f):
@@ -182,13 +183,30 @@ def sleeping(f):
     i,u,sec=shot(f); return (i==0) or (i==1 and sec<1.8) or (i==8 and u>=.58)
 down=dict(aLx=-1.1,aLy=3.0,aRx=1.3,aRy=3.0)
 def K(t,**kw): kab.key(t*FPS,**kw)
+def tl(x,pts):
+    return float(np.interp(x,[p[0] for p in pts],[p[1] for p in pts]))
+def fruit_z(s): return tl(s,[(0,.41),(2.0,.41),(2.35,.48),(2.6,.43),(3.25,.74),(3.45,.69),(3.72,.77),(3.95,.36),(4.1,.49),(4.25,.41)])
+def body_drop(s): return tl(s,[(0,0),(.9,0),(1.45,-.85),(2.6,-.95),(3.3,-.15),(3.72,-.05),(4.05,-1.45),(4.2,-1.2),(4.35,-1.35),(5,-1.35)])
+def crouch(f):
+    i,u,sec=shot(f); return body_drop(sec) if i==4 else 0.0
 base=dict(eo=1,mo_smile=.5,mo_open=0,mo_teeth=1,brow_lift=0,brow=0,look=0,tilt=0,lean=0,**down)
 def pose(t,**kw):
     d={**base,**kw}; d['brow']=-d['brow']*.28; d['mo_wide']=.55 if d['mo_smile']<0 else .95; d['mo_teeth']=1 if d['mo_smile']>.55 else 0; kab.key(t*FPS,**d)
 pose(0,eo=0,mo_smile=.4); pose(6.8,eo=0,mo_smile=.3); pose(6.95,eo=1.3,mo_open=.8,mo_smile=-.4,brow_lift=1,aLy=4.6,aRy=4.6,aLx=-1.6,aRx=1.8); pose(9.6,eo=1,mo_smile=-.3)
 pose(9.8,eo=.35,mo_smile=-.5,lean=8,tilt=8); pose(16.2,eo=.35,mo_smile=-.5,lean=8,tilt=8)
-pose(16.3,eo=.8,aRx=1.6,aRy=3.4,aLx=.5,aLy=3.4,lean=10); pose(18.0,eo=1.1,aRx=1.6,aRy=3.3,aLx=.6,aLy=3.3,lean=14,brow=.6,mo_smile=-.8,mo_open=0)
-pose(19.6,eo=0,brow=1,mo_smile=-.9,mo_open=0,aRx=1.6,aRy=3.0,aLx=.6,aLy=3.0,lean=-6); pose(21.0,eo=0,mo_smile=-.8,aRx=1.6,aRy=3.4,aLx=.6,aLy=3.4)
+grab=dict(fL=1,fR=1,aLx=-1.65,aRx=1.65)
+def P4(s,**kw): pose(16.3+s,**{**dict(fL=0,fR=0),**kw})
+P4(0,eo=1.3,brow_lift=1,mo_smile=-.3,mo_open=.45)
+P4(.9,eo=1,mo_smile=.7,aRx=1.8,aRy=3.6,aLx=-1.8,aLy=3.6)
+P4(1.45,**grab,aLy=2.0,aRy=2.0,eo=.8,brow=.5,mo_smile=-.5,lean=4)
+P4(2.0,**grab,aLy=1.9,aRy=1.9,eo=0,brow=1,mo_smile=-.9,sweat=1,lean=-4)
+P4(2.6,**grab,aLy=2.0,aRy=2.0,eo=0,brow=1,mo_smile=-.9,sweat=1,lean=5)
+P4(3.3,**grab,aLy=2.8,aRy=2.8,eo=0,brow=1,mo_smile=-.9,sweat=1,lean=-9,tilt=-7)
+P4(3.72,**grab,aLy=3.0,aRy=3.0,eo=1.3,mo_open=.8,mo_smile=-.7,brow_lift=1,sweat=1,lean=9,tilt=9)
+P4(4.05,aLx=-2.1,aRx=2.1,aLy=4.6,aRy=4.6,eo=1.3,mo_open=.8,mo_smile=-.7,brow_lift=1,sweat=1,lean=-10,tilt=-10)
+P4(4.6,aLx=-1.5,aRx=1.5,aLy=1.6,aRy=1.6,eo=.3,mo_smile=-.6,sweat=1,tilt=8)
+P4(4.95,aLx=-1.5,aRx=1.5,aLy=1.6,aRy=1.6,eo=.3,mo_smile=-.6,sweat=1,tilt=8)
+for t_ in (26.2,33.3,36.6,39.2): kab.key(t_*FPS,fL=0,fR=0,sweat=0)
 pose(21.3,eo=.4,look=.7); pose(23.4,eo=.4,look=.7); pose(23.6,eo=1.3,mo_smile=1,mo_open=.5,brow_lift=1,aRx=1.7,aRy=4.8)
 pose(26.2,eo=1,aRx=1.9,aRy=3.6,look=.6,mo_smile=.8); pose(28.6,aRx=1.6,aRy=4.4,look=.6); pose(30.9,aRx=1.9,aRy=3.4,look=.6)
 for j in range(9): pose(31.2+j*.25,aRx=1.6+(j%2)*.5,aRy=4.9,mo_smile=1,look=.6)
@@ -200,7 +218,9 @@ def I(t,**kw):
     d={**ib,**kw}; d['brow']=-d['brow']*.28; d['mo_wide']=.55 if d['mo_smile']<0 else .95; d['mo_teeth']=1 if d['mo_smile']>.55 else 0; ibu.key(t*FPS,**d)
 I(0); I(6.7,mo_smile=-.5,brow=.5); I(7.0,brow=1,mo_smile=-.6,aLx=-2.0,aLy=4.6,lean=-8); I(9.6,brow=1,mo_smile=-.6,aLx=-1.9,aLy=4.4)
 I(36.6,aRx=1.2,aRy=2.9); I(37.9,brow=.5,mo_smile=-.3,aLx=.2,aLy=2.9,aRx=.9,aRy=2.9); I(39.3,brow=.9,mo_smile=-.6,aLx=-.3,aLy=2.9)
-I(44.0,eo=.5,mo_smile=-.5,aRx=1.3,aRy=3.0); I(45.9,fR=1,eo=.5,mo_smile=-.5,aRx=1.6,aRy=3.4); I(46.35,fR=1,eo=0,mo_smile=-.7,aRx=.25,aRy=4.7,tilt=10); I(47.7,fR=1,eo=0,mo_smile=-.7,aRx=.25,aRy=4.7,tilt=12)
+I(44.0,eo=.5,mo_smile=-.5,aRx=1.3,aRy=3.0); I(46.6,fR=1,eo=0,mo_smile=-.6,aRx=1.4,aRy=3.2,tilt=-5)
+I(47.55,fR=1,eo=0,mo_smile=-.7,aRx=2.4,aRy=5.4,tilt=-8); I(47.85,fR=1,eo=0,mo_smile=-.7,aRx=.25,aRy=4.7,tilt=13)
+I(49.1,fR=1,eo=0,mo_smile=-.7,aRx=.25,aRy=4.7,tilt=10)
 for t_,n_,root in ((kab,"kab",kroot),(ibu,"ibu",iroot)):
     dist=0
     for f in range(N):
@@ -211,14 +231,14 @@ for t_,n_,root in ((kab,"kab",kroot),(ibu,"ibu",iroot)):
         d.z=0; w_=min(1,d.length*45); dist+=d.length; ph=dist*5.5
         if abs(d.x)>.002: t_.key(f,dir=1 if d.x>0 else -1)
         br=math.sin(f/FPS*2.6+(1 if n_=="ibu" else 0))*.025
-        t_.key(f,lLx=-.34+.45*math.sin(ph)*w_,lRx=.34-.45*math.sin(ph)*w_,lLy=max(0,math.cos(ph))*.4*w_,lRy=max(0,-math.cos(ph))*.4*w_,hop=abs(math.cos(ph))*.08*w_+br)
+        t_.key(f,lLx=-.34+.45*math.sin(ph)*w_,lRx=.34-.45*math.sin(ph)*w_,lLy=max(0,math.cos(ph))*.4*w_,lRy=max(0,-math.cos(ph))*.4*w_,hop=abs(math.cos(ph))*.08*w_+br+(crouch(f) if n_=='kab' else 0))
     t_.solve(list(range(N)))
 if SEL.startswith("f:"): todo=[int(x) for x in SEL[2:].split(",")]
 else: i_,n_=map(int,SEL.split("/")); todo=list(range(0,N,2))[i_::n_]
 F=TR.paint_faces([kab,ibu],todo,python=sys.executable)
 def L3(a,b,u): return Vector(a).lerp(Vector(b),ease(u))
 CAMS=[((.9,-4.2,1.5),(-.1,-3.5,1.3),(-.45,.6,.85),(-.55,.6,.85)),((0,-5.4,1.7),(.2,-4.8,1.65),(0,.9,1.2),(.1,.9,1.2)),
- ((-1.2,-4.8,1.5),(.6,-4.6,1.5),(-.8,.5,1),(0,.5,1)),((0,-3.6,.9),(.4,-3.3,.8),(-.1,.5,.65),(.15,.5,.6)),((-.6,-4.8,1.5),(.4,-3.8,1.3),(.35,.9,1.1),(.4,.9,1.1)),
+ ((-1.2,-4.8,1.5),(.6,-4.6,1.5),(-.8,.5,1),(0,.5,1)),((0,-3.6,.9),(.4,-3.3,.8),(-.1,.5,.65),(.15,.5,.6)),((-.5,-4.6,1.45),(.25,-3.9,1.25),(0,.5,.95),(0,.5,.9)),
  ((-.3,-4.6,1.9),(-.3,-3.6,1.75),(-.15,1.2,1.3),(-.35,1.0,1.45)),((.5,-4.4,1.8),(-.1,-3.7,1.6),(0,1.2,1.0),(-.15,1.2,1.0)),((-.4,-4.6,1.9),(.6,-5.4,2.3),(0,1.5,.9),(.7,2.2,.6)),
  ((.4,-5.2,1.6),(-.2,-4.2,1.35),(.1,.9,1.0),(-.4,.6,.9)),((0,-5,1.65),(0,-4.5,1.6),(0,.4,1.15),(0,.4,1.15)),((-.6,-3.8,1.55),(-.4,-3.4,1.5),(-.3,.3,1.25),(-.3,.3,1.25)),
  ((.2,-5,1.6),(.1,-4.4,1.55),(-.05,.3,1.15),(.05,.3,1.25)),((-.6,-5,2.0),(.3,-5.6,2.3),(-.3,2.2,.6),(.6,2.2,.6))]
@@ -229,17 +249,21 @@ def scene_at(f):
     i,u,sec=shot(f); t=f/FPS; ox=OX[LOC[i]]; O=Vector((ox,0,0))
     c0,c1,a0,a1=CAMS[i]; cam=L3(c0,c1,u); aim=L3(a0,a1,u)
     cam=aim+(cam-aim)*1.08
-    shake=.05*math.sin(t*55)*max(0,1-(t-CUT[11]-2.35)*3) if i==11 and sec>2.35 else 0
+    shake=.07*math.sin(t*55)*max(0,1-(t-47.85)*3) if i==11 and t>=47.83 else 0
     if i==1 and 1.8<sec<2.2: shake=.035*math.sin(t*60)
+    if i==4 and 3.95<sec<4.35: shake=.06*math.sin(t*60)*(4.35-sec)/.4
     cam+=Vector((.012*math.sin(t*1.7)+shake,0,.01*math.sin(t*2.3)))
     co.location=cam+O; co.rotation_euler=(aim-cam).to_track_quat("-Z","Y").to_euler(); cam_.dof.focus_distance=(aim-cam).length
     kp=kroot(f)
     fr=Vector((0,0,-9)); hide_f=True
-    if i==4: lift=max(0,math.sin(sec*2.1))*.1 if sec>1.5 else 0; fr=O+Vector((.5+.02*math.sin(t*38)*(sec>2),.35,.45+lift)); hide_f=False
+    if i==4: sx=.6-.65*ease(sec/1.2); jit=.022*math.sin(t*40)*(1.5<sec<3.75); fr=O+Vector((sx+jit,.28,fruit_z(sec))); hide_f=False
     if i==5: fr=O+Vector((.45,.75,.47)); hide_f=False
     if i==6: fr=O+Vector((.45,1.15,.5+.03*math.sin(t*3))); hide_f=False
     if i==7: v=min(1,sec/.7); p=Vector((.45,1.15,.5)).lerp(Vector((.55,2.3,.2)),ease(v)); p.z+=.6*math.sin(math.pi*v); p.x+=max(0,sec-.7)*1.0; p.z+=.05*math.sin(t*5)*(v>=1); fr=O+p; hide_f=False
     if i==12: fr=O+Vector((-1.6+sec*2.6,2.5,.25+.06*math.sin(t*6))); hide_f=False
+    q=sec-3.95 if i==4 else -1; sq=.22*max(0,1-q/.3) if q>=0 else 0; fruit.scale=(1+sq,1+sq,1-sq)
+    for k_,d_ in enumerate(DUST):
+        a=k_*.9; live=0<=q<.75; d_.location=O+Vector((-.05+math.cos(a)*(.3+q*1.1),.2+math.sin(a)*.3,.06+q*(.5+.1*(k_%3)))) if live else Vector((0,0,-9)); g_=max(.05,1-q/.75); d_.scale=(g_,g_,g_); d_.hide_render=not live
     fruit.location=fr; fruit.rotation_euler=(.12*math.sin(t*3),(sec*.8 if i==12 else .06*math.sin(t*4)) if i>=7 else 0,0); hide(fruit,hide_f)
     snail.location=O+Vector((-1.0+sec*.6,-.05,height(0,0)+.02)) if i==3 else Vector((0,0,-9)); snail.rotation_euler.y=.04*math.sin(t*14); hide(snail,i!=3)
     on=i==5 and sec>2.25; bulb.location=O+Vector((kp.x-ox+.05,.6,2.15+.05*math.sin(t*5))); s_=ease((sec-2.25)/.25) if on else 0; bulb.scale=(s_,s_,s_); hide(bulb,not on)
@@ -248,7 +272,7 @@ def scene_at(f):
         o.location=O+Vector((kp.x-ox+.15+.45*p+.06*math.sin(t*3+k),kp.y-.2,1.15+.85*p)); o.scale=(1-p*.3,)*3; o.hide_render=not show
     bang.location=O+Vector((-.62,.4,2.15+.06*math.sin(t*25))); bang.hide_render=not(i==1 and 1.9<sec<3.6)
     ask.location=O+Vector((.55,.2,2.2+.05*math.sin(t*8))); ask.rotation_euler.z=.25*math.sin(t*6); ask.hide_render=not(i==9 and sec>1.3)
-    hit=i==11 and 2.35<sec<3.4; plak.location=O+Vector((.2,-.2,2.2)); k_=1+.5*max(0,1-(sec-2.35)*5) if hit else 0; plak.scale=(k_,k_,k_); plak.rotation_euler.y=-.15; plak.hide_render=not hit
+    hit=i==11 and t>=47.83; plak.location=O+Vector((.2,-.2,2.2)); k_=1+.5*max(0,1-(t-47.85)*5) if hit else 0; plak.scale=(k_,k_,k_); plak.rotation_euler.y=-.15; plak.hide_render=not hit
     for k,o in enumerate(splash):
         q=sec-.65 if i==7 else -1; a=k*2.4; live=0<q<.8
         o.location=O+Vector((.55+math.cos(a)*q*(.4+k%4*.15),2.3+math.sin(a)*q*.4,.15+q*(1.6+k%3*.5)-3.2*q*q)) if live else Vector((0,0,-9)); o.hide_render=not live
