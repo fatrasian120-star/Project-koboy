@@ -177,6 +177,7 @@ def mk(n,role,h,seed,fn):
     old=set(col.objects); t_=TR.Toon(n,role,h,key,co,seed=seed,root=fn); groups.append((t_,list(set(col.objects)-old))); return t_
 kroot=place(KAB,"kab"); iroot=place(IBU,"ibu")
 kab=mk("kab","kabayan",1.7,3,kroot); ibu=mk("ibu","ibu",1.72,9,iroot)
+BASIS={o:o.matrix_basis.copy() for o in groups[0][1]}
 def sleeping(f):
     i,u,sec=shot(f); return (i==0) or (i==1 and sec<1.8) or (i==8 and u>=.58)
 down=dict(aLx=-1.1,aLy=3.0,aRx=1.3,aRy=3.0)
@@ -275,5 +276,6 @@ sc.render.engine="CYCLES"; c=sc.cycles; c.samples=spp; c.use_denoising=True; c.t
 sc.render.resolution_x=1080; sc.render.resolution_y=1920; sc.render.resolution_percentage=pct; sc.view_settings.view_transform="Standard"
 os.makedirs(OUT,exist_ok=True)
 for f in todo:
+    for o,m in BASIS.items(): o.matrix_basis=m
     scene_at(f); kab.pose(f,F[("kab",f)]); ibu.pose(f,F[("ibu",f)]); post(f)
     sc.render.filepath=os.path.join(OUT,"f%05d.png"%(f//2)); bpy.ops.render.render(write_still=True); print("frame",f,flush=True)
