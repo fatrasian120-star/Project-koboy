@@ -211,6 +211,15 @@ def ik(a,t,l1,l2,pole):
     d=t-a; L=max(.05,min(d.length,l1+l2-.001)); d.normalize(); t=a+d*L
     x=(l1*l1-l2*l2+L*L)/(2*L); h=math.sqrt(max(0,l1*l1-x*x)); p=pole-d*pole.dot(d); p.normalize(); return a+d*x+p*h,t
 skin=mat("skin","#f0bd92","#e6ab80",14,.55); blk=mat("eye","#120c0a",rough=.08); ew=mat("eyew","#ffffff",rough=.15); lip=mat("lip","#8a2430",rough=.4); inside=mat("inside","#2a0a0e"); hair=mat("hair","#17110f",rough=.45); peci=mat("peci","#141218","#23202a",60,.6)
+limbk=bpy.data.materials.new("stick"); limbk.use_nodes=True; _b=limbk.node_tree.nodes["Principled BSDF"]; _b.inputs["Base Color"].default_value=(.004,.003,.004,1); _b.inputs["Roughness"].default_value=.55; _b.inputs["Specular IOR Level"].default_value=.15
+def noodle(p,r):   # one black tube that bends smoothly through the joint
+    cu=bpy.data.curves.new("n","CURVE"); cu.dimensions="3D"; cu.bevel_depth=r; cu.bevel_resolution=4; cu.use_fill_caps=True; cu.materials.append(limbk)
+    sp=cu.splines.new("POLY"); sp.points.add(12)
+    o=bpy.data.objects.new("n",cu); col.objects.link(o); o.parent=p; return o
+def bend(o,a,j,b):
+    c=j*2-(a+b)/2; c=j.lerp(c,.6)
+    for i,pt in enumerate(o.data.splines[0].points):
+        t=i/12; q=a*(1-t)**2+c*2*t*(1-t)+b*t*t; pt.co=(q.x,q.y,q.z,1)
 class Char:
     def __init__(s,shirt,sar,woman=False,head="peci",ph=0):
         s.keys={}; s.talk={}; s.ph=ph
@@ -218,7 +227,7 @@ class Char:
         lathe(s.torso,[(-.02,.165),(.1,.16),(.27,.185),(.4,.19),(.47,.13),(.5,.06)],shirt,(1.05,.72))
         for k in range(4): ball((0,-.138,.08+k*.095),.014,ew,parent=s.torso,sub=2)
         for x in (-.07,.07): box((x,-.125,.43),(.09,.03,.035),shirt).parent=s.torso
-        lathe(s.pelvis,[(-.5,.16),(-.3,.158),(-.12,.17),(0,.175),(.05,.168)],sar,(1.12,.98))
+        lathe(s.pelvis,[(-.34,.165),(-.24,.158),(-.12,.17),(0,.175),(.05,.168)],sar,(1.12,.98))
         lathe(s.pelvis,[(.02,.178),(.075,.176)],hair if woman else wm[2],(1.13,1.0))
         s.neck=emp(s.torso,(0,0,.48)); lathe(s.neck,[(0,.062),(.1,.058)],skin)
         h=s.head=emp(s.neck,(0,0,.08)); ball((0,0,.2),.235,skin,(1,.93,1.05),h,4)
@@ -241,8 +250,8 @@ class Char:
         else:
             lathe(h,[(.33,.3),(.35,.29),(.39,.17),(.52,.02)],thatch)
         s.sweat=[ball((sg*.25,-.14,.32),.026,mat("swt","#7fd4ff",rough=.05),(1,1,1.5),h,2) for sg in (-1,1)]
-        sleeve=shirt; s.arm=[(bone(s.torso,.062,.048,sleeve),bone(s.torso,.043,.032,skin),ball((0,0,0),.05,skin,(1,.8,1.1),s.torso,3),ball((0,0,0),.022,skin,parent=s.torso,sub=2),ball((0,0,0),.05,shirt,parent=s.torso,sub=2)) for _ in (0,1)]
-        s.leg=[(bone(s.root,.055,.045,skin),bone(s.root,.043,.033,skin),ball((0,0,0),.075,mat("sandal","#5a2c18",rough=.5),(1,1.7,.55),s.root,3),ball((0,0,0),.042,skin,parent=s.root,sub=2)) for _ in (0,1)]
+        s.arm=[(noodle(s.torso,.022),ball((0,0,0),.042,limbk,(1,.8,1),s.torso,3)) for _ in (0,1)]
+        s.leg=[(noodle(s.root,.026),ball((0,0,0),.062,limbk,(1,1.7,.6),s.root,3)) for _ in (0,1)]
     def key(s,f,**kw):
         for k,v in kw.items(): s.keys.setdefault(k,{})[f]=v
     def solve(s,frames):
@@ -262,13 +271,13 @@ class Char:
             tgt=Vector((ax*S,-.1-.14*front-(.05 if not rest else 0),ay*S-.62+(-drop*0)))
             if walk>.3 and rest: tgt=Vector((sg*.29,-.02-sg*math.sin(phase)*.2,.06+abs(math.sin(phase))*.04))
             el,hd=ik(sh,tgt,.27,.27,Vector((sg,.5,-.6)))
-            u,l,hand,thumb,joint=s.arm[i]; span(u,sh,el); span(l,el,hd); hand.location=hd; thumb.location=hd+Vector((-sg*.035,-.035,.025)); joint.location=el; joint.scale=(.9,)*3
+            tube,hand=s.arm[i]; bend(tube,sh,el,hd); hand.location=hd
         for i,sg in enumerate((-1,1)):
             sw=math.sin(phase)*sg
             foot=Vector((sg*.11,-sw*.22*walk,.045+max(0,math.cos(phase)*sg)*.12*walk))
             if drop<-.2: foot=Vector((sg*.2,-.16+drop*.3,.045))
             hip=Vector((sg*.09,0,s.pelvis.location.z-.04)); kn,ft=ik(hip,foot,.27,.27,Vector((sg*.15,-1,0)))
-            th,sn,sandal,knee=s.leg[i]; span(th,hip,kn); span(sn,kn,ft); knee.location=kn; sandal.location=ft+Vector((0,-.05,-.015))
+            tube,foot_=s.leg[i]; bend(tube,hip,kn,ft); foot_.location=ft+Vector((0,-.05,-.012))
         # face
         eo=max(0,min(1.3,G("eo",1))); blink=((t+s.ph*1.7)%3.4)<.11
         if blink: eo=min(eo,.08)
@@ -291,33 +300,37 @@ ibu=Char(cloth("kebaya","#c92a68","#ff86b0",16),cloth("sarungi","#6a2f12","#f2b6
 warga=[Char(cloth("w%d"%i,a,b,14),cloth("ws%d"%i,c,d,8),False,"caping",i*2.1) for i,(a,b,c,d) in enumerate((("#2f6fd0","#8fc0ff","#3a2a5a","#c0a0e0"),("#e87a1c","#ffc070","#20506a","#8ad0e0")))]
 # ================= PHOTO TEXTURES + HDR =================
 def IMG(n,data=False):
-    i=bpy.data.images.load(os.path.join(HERE,"tex",n),check_existing=True)
+    i=bpy.data.images.load(os.path.join(HERE,"tex",n),check_existing=not data)
     if data: i.colorspace_settings.name="Non-Color"
     return i
-def photo(n,img,bump,scale,tint="#ffffff",rough=.75,strength=.8):
+def photo(n,img,bump,scale,tint="#ffffff",rough=.75,strength=.8,gain=1.0):
     m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; L=nt.links.new; b=N["Principled BSDF"]; b.inputs["Roughness"].default_value=rough
     ge=N.new("ShaderNodeNewGeometry"); mp=N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value=(scale,)*3; L(ge.outputs["Position"],mp.inputs["Vector"])
     def t(name,data):
         x=N.new("ShaderNodeTexImage"); x.image=IMG(name,data); x.projection="BOX"; x.projection_blend=.25; L(mp.outputs[0],x.inputs["Vector"]); return x.outputs["Color"]
-    mx=N.new("ShaderNodeMix"); mx.data_type="RGBA"; mx.blend_type="MULTIPLY"; mx.inputs[0].default_value=1; L(t(img,False),mx.inputs[6]); mx.inputs[7].default_value=lin(tint); L(mx.outputs[2],b.inputs["Base Color"])
+    mx=N.new("ShaderNodeMix"); mx.data_type="RGBA"; mx.blend_type="MULTIPLY"; mx.inputs[0].default_value=1; L(t(img,False),mx.inputs[6]); mx.inputs[7].default_value=lin(tint); vm=N.new("ShaderNodeVectorMath"); vm.operation="SCALE"; vm.inputs["Scale"].default_value=gain; L(mx.outputs[2],vm.inputs[0]); L(vm.outputs[0],b.inputs["Base Color"])
     bp=N.new("ShaderNodeBump"); bp.inputs["Strength"].default_value=strength; bp.inputs["Distance"].default_value=.02; L(t(bump,True),bp.inputs["Height"]); L(bp.outputs[0],b.inputs["Normal"])
     return m
-W=lambda n,c: photo(n,"hardwood2_diffuse.jpg","hardwood2_bump.jpg",.8,c,.6)
-B=lambda n,c,s=.9: photo(n,"brick_diffuse.jpg","brick_bump.jpg",s,c,.85,1)
+W=lambda n,c: photo(n,"wood_color.jpg","wood_color.jpg",.85,c,.6,gain=3.4)
+B=lambda n,c,s=.9: photo(n,"brick_color.jpg","brick_color.jpg",s,c,.85,1)
+RF=lambda n,c: photo(n,"roof_color.jpg","roof_color.jpg",.9,c,.6,1)
 swap={bamboo:W("tbmb","#ffe08a"),walls[0]:W("tw0","#ffd9a0"),walls[1]:W("tw1","#5fe0d0"),walls[2]:W("tw2","#ff8a60"),walls[3]:W("tw3","#80c0ff"),walls[4]:W("tw4","#ffd040"),
- wm[0]:W("tm0","#d0a080"),wm[1]:W("tm1","#e8c0a0"),wm[2]:W("tm2","#a08070"),tiles[0]:B("tt0","#ff9a70",1.6),tiles[1]:B("tt1","#b07060",1.6),stone:B("tst","#b8b0a8",1.4),white:B("twh","#fff8ee",.7)}
+ wm[0]:W("tm0","#d0a080"),wm[1]:W("tm1","#e8c0a0"),wm[2]:W("tm2","#a08070"),tiles[0]:RF("tt0","#ffc0a0"),tiles[1]:RF("tt1","#c0a090"),thatch:photo("tth","thatch_color.jpg","thatch_color.jpg",.9,"#ffe0b0",.8,1),stone:B("tst","#b8b0a8",1.4),white:B("twh","#fff8ee",.7)}
 for o in col.objects:
     if o.type=="MESH":
         for i,m in enumerate(o.data.materials):
             if m in swap and o not in (pillow,): o.data.materials[i]=swap[m]
 # ground: photo grass in the meadow
 ge=N_.new("ShaderNodeNewGeometry"); mp=N_.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value=(.55,.55,.55); nt.links.new(ge.outputs["Position"],mp.inputs["Vector"])
-gt=N_.new("ShaderNodeTexImage"); gt.image=IMG("grasslight-big.jpg"); nt.links.new(mp.outputs[0],gt.inputs["Vector"])
+gt=N_.new("ShaderNodeTexImage"); gt.image=IMG("grass_color.jpg"); nt.links.new(mp.outputs[0],gt.inputs["Vector"])
 tm=N_.new("ShaderNodeMix"); tm.data_type="RGBA"; tm.blend_type="MULTIPLY"; tm.inputs[0].default_value=1; tm.inputs[7].default_value=lin("#d8f0a0"); nt.links.new(gt.outputs["Color"],tm.inputs[6]); nt.links.new(tm.outputs[2],mx.inputs[7])
-# river ripples from a photo normal map
-wn_=water.node_tree; wN=wn_.nodes; wb=wN["Principled BSDF"]; wg=wN.new("ShaderNodeNewGeometry"); wmp=wN.new("ShaderNodeMapping"); wmp.inputs["Scale"].default_value=(.35,.35,.35); wn_.links.new(wg.outputs["Position"],wmp.inputs["Vector"])
-wt=wN.new("ShaderNodeTexImage"); wt.image=IMG("waternormals.jpg",True); wn_.links.new(wmp.outputs[0],wt.inputs["Vector"]); nm=wN.new("ShaderNodeNormalMap"); nm.space="WORLD"; nm.inputs["Strength"].default_value=.35; wn_.links.new(wt.outputs["Color"],nm.inputs["Color"])
-bp=wN.new("ShaderNodeBump"); bp.inputs["Distance"].default_value=.06; wn_.links.new(wt.outputs["Color"],bp.inputs["Height"]); wn_.links.new(bp.outputs[0],wb.inputs["Normal"])
+# road: CC0 soil
+gs=N_.new("ShaderNodeTexImage"); gs.image=IMG("soil_color.jpg"); nt.links.new(mp.outputs[0],gs.inputs["Vector"])
+sm_=N_.new("ShaderNodeMix"); sm_.data_type="RGBA"; sm_.blend_type="MULTIPLY"; sm_.inputs[0].default_value=1; sm_.inputs[7].default_value=lin("#ffc890"); nt.links.new(gs.outputs["Color"],sm_.inputs[6]); nt.links.new(sm_.outputs[2],mx.inputs[6])
+# river ripples: procedural
+wn_=water.node_tree; wN=wn_.nodes; wb=wN["Principled BSDF"]; wg=wN.new("ShaderNodeNewGeometry"); wmp=wN.new("ShaderNodeMapping"); wmp.inputs["Scale"].default_value=(1,1.8,1); wn_.links.new(wg.outputs["Position"],wmp.inputs["Vector"])
+wt=wN.new("ShaderNodeTexNoise"); wt.inputs["Scale"].default_value=2.2; wt.inputs["Detail"].default_value=3; wn_.links.new(wmp.outputs[0],wt.inputs["Vector"])
+bp=wN.new("ShaderNodeBump"); bp.inputs["Distance"].default_value=.08; wn_.links.new(wt.outputs["Fac"],bp.inputs["Height"]); wn_.links.new(bp.outputs[0],wb.inputs["Normal"])
 # sky: HDR photo lights the scene, a clean gradient is what the camera sees
 wd=bpy.data.worlds.new("w"); sc.world=wd; wd.use_nodes=True; nt_=wd.node_tree; N=nt_.nodes; L=nt_.links.new
 env=N.new("ShaderNodeTexEnvironment"); env.image=IMG("spruit_sunrise_1k.hdr")
