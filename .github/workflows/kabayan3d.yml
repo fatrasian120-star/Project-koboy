@@ -1,0 +1,49 @@
+name: Render Kabayan 3D
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxi6 libxkbcommon0 libsm6 libxxf86vm1 libxfixes3 libgl1
+          pip install -q "bpy==4.5.*" numpy pillow scipy
+      - run: python kabayan3d.py 67 16 out ${{ matrix.part }}/20 | grep --line-buffered "^frame"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: out
+  video:
+    needs: frames
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          pattern: frames-*
+          merge-multiple: true
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python3 subs_kabayan.py > subs.ass && python3 -m pip install -q numpy && python3 sfx.py
+          mkdir -p video
+          ffmpeg -y -framerate 12 -i out/f%05d.png -i audio/mix.wav -vf "scale=1080:1920:flags=lanczos,ass=subs.ass,fps=24" -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest video/kabayan_3d.mp4
+      - run: |
+          git config user.name "render-bot"
+          git config user.email "render-bot@users.noreply.github.com"
+          git add video/kabayan_3d.mp4
+          git commit -m "Video jadi" || exit 0
+          git pull --rebase && git push
