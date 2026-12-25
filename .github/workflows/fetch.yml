@@ -1,0 +1,17 @@
+name: Unduh tekstur CC0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 fetch_cc0.py
+      - run: |
+          git config user.name "render-bot"
+          git config user.email "render-bot@users.noreply.github.com"
+          git add tex
+          git commit -m "Tekstur CC0 dari ambientCG" || exit 0
+          git pull --rebase && git push
