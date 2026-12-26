@@ -173,11 +173,43 @@ def jackfruit(c,s=1.0):
     return root
 jackfruit((8.0,1.62,1.55),.6); jackfruit((8.55,1.7,2.0),.5); jackfruit((8.3,1.6,.95),.45)
 # bale
-bx,by=-.55,.95
+TZ=.76
+bx,by=.3,2.4
 for x in (-.85,.85):
-    for y in (-.3,.3): box((bx+x,by+y,.22),(.1,.1,.45),wm[2])
-for k in range(9): plank((bx,by-.34+k*.085,.47),(1.95,.075,.06),bamboo)
-pillow=ball((bx-.68,by,.57),.14,white,(1,1.5,.7))
+    for y in (-.3,.3): box((bx+x,by+y,TZ+.22),(.1,.1,.45),wm[2])
+for k in range(9): plank((bx,by-.34+k*.085,TZ+.47),(1.95,.075,.06),bamboo)
+pillow=ball((bx-.68,by,TZ+.57),.14,white,(1,1.5,.7))
+TZ=.76
+def cyl(prof,m,n=20):
+    v=[(math.cos(6.283*i/n)*r,math.sin(6.283*i/n)*r,z) for z,r in prof for i in range(n)]
+    f=[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(len(prof)-1) for i in range(n)]+[tuple(range(n))[::-1],tuple((len(prof)-1)*n+i for i in range(n))]
+    return obj("cy",v,f,m)
+for i in range(24): plank((-.9+i*.16,2.3,TZ-.05),(.152,1.6,.09),wm[i%3])
+for x in (-.9,.55,1.8,2.85):
+    for y in (1.6,2.95): box((x,y,(TZ-.1)/2),(.13,.13,TZ-.1),wm[2])
+for x in (-.95,2.9):
+    for y in (1.6,2.3,3.0): box((x,y,TZ+.3),(.07,.07,.6),bamboo)
+    box((x,2.3,TZ+.6),(.06,1.5,.06),bamboo)
+for i in range(3): box((2.4,1.42-i*.24,TZ-.2-i*.24),(.8,.27,.08),wm[1])
+def chair(cx,cy,rz):
+    old=set(col.objects)
+    for x in (-.2,.2):
+        box((x,-.18,.2),(.055,.055,.42),wm[2]); box((x,.18,.42),(.055,.055,.86),wm[2])
+    box((0,0,.43),(.5,.46,.05),bamboo)
+    for z in (.62,.76): box((0,.18,z),(.42,.03,.08),bamboo)
+    e=bpy.data.objects.new("chair",None); col.objects.link(e)
+    for o in set(col.objects)-old-{e}: o.parent=e
+    e.location=(cx,cy,TZ); e.rotation_euler.z=rz
+chair(2.35,2.65,-.5)
+box((1.75,2.75,TZ+.36),(.5,.5,.04),wm[1]); box((1.75,2.75,TZ+.17),(.07,.07,.34),wm[2])
+cyl([(TZ+.38,.055),(TZ+.5,.065)],white).location=(1.66,2.7,0)
+ball((1.88,2.8,TZ+.45),.08,mat("kendi","#a4522c",rough=.5),(1,1,1.1))
+for x,y in ((-.8,2.95),(2.8,1.7)):
+    cyl([(TZ,.09),(TZ+.2,.13),(TZ+.22,.14)],mat("pot%d"%len(col.objects),"#b8552e")).location=(x,y,0)
+    for j in range(9): ball((x+random.uniform(-.1,.1),y+random.uniform(-.1,.1),TZ+.28+random.random()*.14),.075,random.choice(lv),(1,1,.7),sub=2)
+for _ in range(90):
+    x=random.choice((random.uniform(-4,-1.3),random.uniform(3.2,6))); y=random.uniform(2.4,3.4); s=random.uniform(.13,.28)
+    inst(random.choice(crowns),(x,y,s*.6),s)
 # ================= 3D RIGGED CHARACTERS =================
 S=.275
 def cloth(n,base,line,s=11.0):
@@ -220,6 +252,33 @@ def bend(o,a,j,b):
     c=j*2-(a+b)/2; c=j.lerp(c,.6)
     for i,pt in enumerate(o.data.splines[0].points):
         t=i/12; q=a*(1-t)**2+c*2*t*(1-t)+b*t*t; pt.co=(q.x,q.y,q.z,1)
+R3=.23
+def headmesh(p,name):
+    import bmesh
+    bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=5,radius=1)
+    for v in bm.verts:
+        c=v.co.copy(); f=lambda a,e: math.copysign(abs(a)**e,a)
+        v.co=Vector((f(c.x,.86)*R3*1.0,c.y*R3*.86,f(c.z,.86)*R3*1.04))
+    me=bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for q in me.polygons: q.use_smooth=True
+    m=bpy.data.materials.new("face"+name); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; L=nt.links.new; b=N["Principled BSDF"]; b.inputs["Roughness"].default_value=.85; b.inputs["Specular IOR Level"].default_value=.08
+    tc=N.new("ShaderNodeTexCoord"); sp=N.new("ShaderNodeSeparateXYZ"); L(tc.outputs["Object"],sp.inputs[0])
+    def mm(op,a,v):
+        n=N.new("ShaderNodeMath"); n.operation=op; L(a,n.inputs[0]); n.inputs[1].default_value=v; return n.outputs[0]
+    uv=N.new("ShaderNodeCombineXYZ"); L(mm("ADD",mm("MULTIPLY",sp.outputs["X"],1/(4*R3)),.5),uv.inputs["X"]); L(mm("ADD",mm("MULTIPLY",sp.outputs["Z"],1/(4*R3)),.5),uv.inputs["Y"])
+    tx=N.new("ShaderNodeTexImage"); tx.extension="CLIP"; L(uv.outputs[0],tx.inputs["Vector"])
+    fr=N.new("ShaderNodeMath"); fr.operation="MULTIPLY"; L(tx.outputs["Alpha"],fr.inputs[0]); L(mm("LESS_THAN",sp.outputs["Y"],0.0),fr.inputs[1])
+    mx=N.new("ShaderNodeMix"); mx.data_type="RGBA"; mx.inputs[6].default_value=lin("#f7ece2"); L(fr.outputs[0],mx.inputs[0]); L(tx.outputs["Color"],mx.inputs[7])
+    L(mx.outputs[2],b.inputs["Base Color"]); L(mx.outputs[2],b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value=.22
+    me.materials.append(m); me.materials.append(ink)
+    o=bpy.data.objects.new(name,me); col.objects.link(o); o.parent=p; o.location=(0,0,.2)
+    md=o.modifiers.new("ink","SOLIDIFY"); md.thickness=.012; md.offset=1; md.use_flip_normals=True; md.material_offset=1; md.use_rim=False
+    return o,tx
+ink=bpy.data.materials.new("outline"); ink.use_nodes=True; _n=ink.node_tree.nodes; _l=ink.node_tree.links.new
+_g=_n.new("ShaderNodeNewGeometry"); _lp=_n.new("ShaderNodeLightPath"); _m=_n.new("ShaderNodeMath"); _m.operation="SUBTRACT"; _m.use_clamp=True
+_l(_lp.outputs["Is Camera Ray"],_m.inputs[0]); _l(_g.outputs["Backfacing"],_m.inputs[1])
+_t=_n.new("ShaderNodeBsdfTransparent"); _e=_n.new("ShaderNodeEmission"); _e.inputs["Color"].default_value=(.01,.007,.012,1); _x=_n.new("ShaderNodeMixShader")
+_l(_m.outputs[0],_x.inputs[0]); _l(_t.outputs[0],_x.inputs[1]); _l(_e.outputs[0],_x.inputs[2]); _l(_x.outputs[0],_n["Material Output"].inputs["Surface"])
 class Char:
     def __init__(s,shirt,sar,woman=False,head="peci",ph=0):
         s.keys={}; s.talk={}; s.ph=ph
@@ -229,27 +288,16 @@ class Char:
         for x in (-.07,.07): box((x,-.125,.43),(.09,.03,.035),shirt).parent=s.torso
         lathe(s.pelvis,[(-.34,.165),(-.24,.158),(-.12,.17),(0,.175),(.05,.168)],sar,(1.12,.98))
         lathe(s.pelvis,[(.02,.178),(.075,.176)],hair if woman else wm[2],(1.13,1.0))
-        s.neck=emp(s.torso,(0,0,.48)); lathe(s.neck,[(0,.062),(.1,.058)],skin)
-        h=s.head=emp(s.neck,(0,0,.08)); ball((0,0,.2),.235,skin,(1,.93,1.05),h,4)
-        for sg in (-1,1): ball((sg*.232,.0,.18),.052,skin,(.55,.8,1),h,2); ball((sg*.135,-.19,.13),.045,mat("blush","#ee8a78"),(1,.3,.65),h,2)
-        ball((0,-.225,.165),.042,skin,(1,.9,.85),h,3)
-        s.eyes=[];s.brows=[]
-        for sg in (-1,1):
-            e=emp(h,(sg*.085,-.19,.235)); ball((0,0,0),.055,ew,(1,.6,1.1),e); ball((0,-.03,-.002),.028,blk,(1,.55,1.1),e); ball((-.008,-.047,.012),.007,ew,parent=e,sub=2); s.eyes.append(e)
-            lid=box((sg*.085,-.215,.305),(.12,.035,.024),skin); lid.parent=h
-            b=box((sg*.09,-.212,.335),(.105,.028,.026),hair); b.parent=h; s.brows.append(b)
-        s.mouth=ball((0,-.212,.085),.05,inside,(1,.35,.5),h); s.teeth=box((0,-.232,.1),(.07,.014,.022),ew); s.teeth.parent=h
-        s.beads=[ball((0,-.22,.09),.012,lip,parent=h,sub=2) for _ in range(13)]
+        s.neck=emp(s.torso,(0,0,.48)); lathe(s.neck,[(0,.05),(.08,.048)],ew)
+        h=s.head=emp(s.neck,(0,0,.03)); s.headobj,s.tx=headmesh(h,'h%d'%len(col.objects))
         if head=="peci":
-            lathe(h,[(.33,.205),(.4,.202),(.47,.178),(.485,.11)],peci,(1,.93)); 
-            for sg in (-1,1): ball((sg*.2,.02,.26),.07,hair,(.5,1,1),h,2)
-            ball((0,.08,.27),.2,hair,(1.02,.8,.9),h)
+            lathe(h,[(.352,.212),(.42,.212),(.49,.188),(.505,.11)],peci,(1,.9)); 
         elif head=="sanggul":
-            ball((0,.035,.28),.245,hair,(1.02,.95,.88),h,4); ball((0,.24,.27),.12,hair,parent=h); ball((.13,.22,.36),.035,yellow,parent=h,sub=2)
-            for sg in (-1,1): ball((sg*.245,-.01,.11),.022,yellow,parent=h,sub=2)
+            ball((0,.075,.29),.242,hair,(1.03,.92,.9),h,4); ball((0,.27,.3),.13,hair,parent=h); ball((.14,.24,.4),.04,yellow,parent=h,sub=2)
+            for sg in (-1,1): ball((sg*.238,-.02,.1),.025,yellow,parent=h,sub=2)
         else:
             lathe(h,[(.33,.3),(.35,.29),(.39,.17),(.52,.02)],thatch)
-        s.sweat=[ball((sg*.25,-.14,.32),.026,mat("swt","#7fd4ff",rough=.05),(1,1,1.5),h,2) for sg in (-1,1)]
+        s.sweat=[ball((sg*.27,-.14,.34),.026,mat("swt","#7fd4ff",rough=.05),(1,1,1.5),h,2) for sg in (-1,1)]
         s.arm=[(noodle(s.torso,.022),ball((0,0,0),.042,limbk,(1,.8,1),s.torso,3)) for _ in (0,1)]
         s.leg=[(noodle(s.root,.026),ball((0,0,0),.062,limbk,(1,1.7,.6),s.root,3)) for _ in (0,1)]
     def key(s,f,**kw):
@@ -262,8 +310,8 @@ class Char:
         hop=G("hop")*S; drop=min(0,hop); up=max(0,hop); br=math.sin(t*2.6+s.ph)*.008
         s.root.location=(pos[0],pos[1],pos[2]+up); s.root.rotation_euler=(0,lie,yaw)
         s.pelvis.location=(math.sin(phase)*.025*walk,0,.62+drop*.95+abs(math.cos(phase))*.03*walk+br)
-        lean=G("lean")*.016; s.torso.rotation_euler=(.06*walk-drop*.5,lean,math.sin(phase)*.12*walk)
-        s.head.rotation_euler=(math.sin(t*1.7+s.ph)*.04,G("tilt")*.022,math.sin(t*1.1+s.ph*2)*.07)
+        lean=G("lean")*.016; sl=G("slump"); s.torso.rotation_euler=(.06*walk-drop*.5+sl*.28,lean,math.sin(phase)*.12*walk)
+        s.head.rotation_euler=(math.sin(t*1.7+s.ph)*.04+sl*.18,G("tilt")*.022,math.sin(t*1.1+s.ph*2)*.07-yaw*.62*(1 if abs(lie)<.1 else 0))
         inv=s.torso.matrix_basis
         for i,sg in enumerate((-1,1)):
             side="L" if sg<0 else "R"; ax=G("a%sx"%side,sg*1.1); ay=G("a%sy"%side,3.0); front=G("f"+side)
@@ -278,23 +326,9 @@ class Char:
             if drop<-.2: foot=Vector((sg*.2,-.16+drop*.3,.045))
             hip=Vector((sg*.09,0,s.pelvis.location.z-.04)); kn,ft=ik(hip,foot,.27,.27,Vector((sg*.15,-1,0)))
             tube,foot_=s.leg[i]; bend(tube,hip,kn,ft); foot_.location=ft+Vector((0,-.05,-.012))
-        # face
-        eo=max(0,min(1.3,G("eo",1))); blink=((t+s.ph*1.7)%3.4)<.11
-        if blink: eo=min(eo,.08)
-        for e in s.eyes: e.scale=(1,1,max(.07,eo)); e.location.z=.235
-        ang=G("brow"); lift=G("brow_lift")
-        for i,sg in enumerate((-1,1)):
-            b=s.brows[i]; b.rotation_euler.y=sg*ang*1.4; b.location.z=.325+.035*lift-(.02 if ang>.1 else 0)
-        tk=s.talk.get(f,0.0); op=max(G("mo_open"),tk); sm=G("mo_smile",.4)
-        if tk>.12 and sm>-.2: sm=max(sm,.35)
-        w=.075 if sm>0 else .06; zc=.085
-        s.mouth.scale=(w/.05*.9,.35,max(.02,op*.9)); s.mouth.location.z=zc-.022*op; s.mouth.hide_render=op<.08
-        s.teeth.hide_render=op<.25; s.teeth.location.z=zc-.022*op+.035*op
-        for k,b in enumerate(s.beads):
-            u=k/12*2-1; z=zc+sm*.038*(u*u-.45)
-            if op>.08: z=(zc-.022*op)+(1 if k%2 else -1)*math.sqrt(max(0,1-u*u))*.042*op+sm*.02*(u*u-.5)
-            b.location=(u*w,-.218+abs(u)*.014,z)
         for o in s.sweat: o.hide_render=G("sweat")<.5; o.location.z=.32-((t*1.6)%1)*.08
+import toonparts as TP
+for role in ('kabayan','ibu'): TP.parts(role)
 kab=Char(cloth("baju","#f4efe0","#d8d0bc",22),cloth("sarungk","#0f6a46","#f0d870",9),False,"peci",0)
 ibu=Char(cloth("kebaya","#c92a68","#ff86b0",16),cloth("sarungi","#6a2f12","#f2b640",8),True,"sanggul",1.3)
 warga=[Char(cloth("w%d"%i,a,b,14),cloth("ws%d"%i,c,d,8),False,"caping",i*2.1) for i,(a,b,c,d) in enumerate((("#2f6fd0","#8fc0ff","#3a2a5a","#c0a0e0"),("#e87a1c","#ffc070","#20506a","#8ad0e0")))]
@@ -361,13 +395,68 @@ for k in range(5):
     r_=emp(); m_=mat("bt%d"%k,("#f2a93a","#e86aa0","#f4e05a","#70c0ff","#ffffff")[k])
     for s_ in (-1,1): ball((.045*s_,0,0),.05,m_,(1,.15,.75),r_,2)
     BUTT.append(r_)
-fruit=jackfruit((7.6,.6,.36),.82)
+fruit=jackfruit((7.75,.6,.47),1.0)
+broom=emp(); box((0,0,.45),(.035,.035,1.0),wm[1]).parent=broom; lathe(broom,[(-.12,.17),(.0,.05)],thatch)
+notes=[text('\u266a',white,.3) for _ in range(3)]; haha=text('HAHA!',yellow,.3)
 # ---------- timeline (same choreography keys as the 2D version) ----------
 FPS=24; CUT=[0,5.1,9.8,13.0,16.3,21.3,26.2,31.1,33.3,36.6,39.2,44.0,49.1,50.6]; N=int(CUT[-1]*FPS)
 def shot(f):
     t=f/24; i=max(k for k in range(13) if t>=CUT[k]); return i,min(1,(t-CUT[i])/(CUT[i+1]-CUT[i])),t-CUT[i]
 def ease(u): u=max(0,min(1,u)); return u*u*(3-2*u)
+_cam=bpy.data.objects.new("tmpc",bpy.data.cameras.new("tmpc")); col.objects.link(_cam); _key=emp(loc=(-30,-30,30))
+def toon(n,role,h,seed):
+    old=set(col.objects); t_=TR.Toon(n,role,h,_key,_cam,seed=seed,root=lambda f: Vector((0,0,0)))
+    for o in set(col.objects)-old: o.hide_render=True; o.hide_viewport=True
+    return t_
+T={"kab":toon("kab","kabayan",1.7,3),"ibu":toon("ibu","ibu",1.72,9)}
+class Both:
+    def __init__(s,c,t): s.c,s.t=c,t
+    def key(s,f,**kw): s.c.key(f,**kw); s.t.key(f,**kw)
+rig={"kab":kab,"ibu":ibu}; kab=Both(kab,T["kab"]); ibu=Both(ibu,T["ibu"])
 exec(kc("down=dict(","for t_,n_,root in"))
+# ---------- acting, sentence by sentence ----------
+def rest(**kw): return {**dict(fL=0,fR=0,slump=0,aLx=-1.1,aRx=1.1,aLy=3.0,aRy=3.0),**kw}
+# "Sambil lesu dan mengantuk Kabayan berangkat"
+pose(9.85,**rest(slump=1,eo=.3,mo_smile=-.3,tilt=8)); pose(11.0,**rest(slump=1,eo=.3,mo_smile=-.3,tilt=10))
+pose(11.4,**rest(slump=.3,eo=0,mo_smile=-.2,mo_open=1,aRx=.35,aRy=4.3,fR=1)); pose(12.2,**rest(slump=.3,eo=0,mo_open=1,mo_smile=-.2,aRx=.35,aRy=4.3,fR=1))
+pose(12.6,**rest(slump=1,eo=.3,mo_smile=-.3))
+# "Jalannya pelan, siput saja sampai menyalip"
+pose(13.1,**rest(slump=1,eo=.3,mo_smile=-.3,look=.6)); pose(14.6,**rest(slump=.6,eo=.7,mo_smile=-.3,look=.8,tilt=14))
+pose(15.3,**rest(slump=.4,eo=1.3,brow_lift=1,mo_open=.5,mo_smile=-.3,look=.8,tilt=10)); pose(16.2,**rest(slump=.4,eo=1.2,mo_smile=-.3,look=.8))
+# "Dia melihat sungai, dan muncullah ide cemerlang"
+pose(21.5,**rest(eo=1.1,mo_smile=.2,aRx=.9,aRy=5.3,fR=1,look=1,tilt=4)); pose(23.35,**rest(eo=1.2,mo_smile=.2,aRx=.9,aRy=5.3,fR=1,look=1,tilt=-4))
+pose(23.6,**rest(eo=1.3,mo_smile=1,mo_open=.6,brow_lift=1,aRx=1.9,aRy=5.5,fR=1)); pose(24.6,**rest(eo=1.2,mo_smile=1,mo_open=.3,aRx=1.9,aRy=5.5,fR=1))
+for j in range(7): pose(24.9+j*.22,**rest(eo=.6,mo_smile=1,aLx=-.35-(j%2)*.25,aRx=.35+(j%2)*.25,aLy=3.3,aRy=3.3,fL=1,fR=1))
+# "Nangka, kamu kan sudah tua... pulang duluan ya"
+pose(26.5,**rest(aRx=2.0,aRy=2.9,look=.7,mo_smile=.8)); pose(27.3,**rest(aRx=2.2,aRy=2.0,look=.7,mo_smile=.9,tilt=8)); pose(27.8,**rest(aRx=2.2,aRy=2.7,look=.7,mo_smile=.9))
+pose(28.5,**rest(aRx=1.0,aRy=5.0,fR=1,mo_smile=.7,brow_lift=.6)); pose(29.3,**rest(aRx=1.0,aRy=5.0,fR=1,mo_smile=.7))
+pose(29.6,**rest(aLx=-2.7,aLy=4.0,look=-.8,mo_smile=1,fL=1)); pose(30.7,**rest(aLx=-2.7,aLy=4.0,look=-.8,mo_smile=1,fL=1))
+# "Nangka pun ia hanyutkan di sungai"
+pose(31.05,**rest(aLx=.5,aLy=2.1,aRx=2.3,aRy=2.1,fL=1,fR=1,look=1,mo_smile=.8)); pose(31.55,**rest(aLx=1.0,aLy=2.6,aRx=2.8,aRy=2.6,fL=1,fR=1,look=1,mo_smile=1))
+for j in range(5): pose(31.95+j*.23,**rest(aRx=1.3+(j%2)*.8,aRy=5.3,fR=1,look=1,mo_smile=1,mo_open=.3))
+# "Kabayan pulang dengan santai, lalu tidur lagi"
+pose(33.0,**rest(eo=.3,mo_smile=.8,aLx=-.95,aRx=.95,aLy=5.0,aRy=5.0)); pose(35.3,**rest(eo=.3,mo_smile=.8,aLx=-.95,aRx=.95,aLy=5.0,aRy=5.0))
+pose(35.85,**rest(eo=0,mo_smile=.6)); pose(36.55,**rest(eo=0,mo_smile=.6)); pose(36.95,**rest(eo=.4,mo_smile=.1))
+# "Ibunya bertanya: Mana nangkanya?"
+I(36.9,aLx=-.7,aRx=.7,aLy=2.6,aRy=2.6,brow=.3); I(37.7,aLx=-.7,aRx=.7,aLy=2.6,aRy=2.6,brow=.5,mo_smile=-.3); I(38.0,aLx=-2.2,aRx=2.2,aLy=3.6,aRy=3.6,brow=.6,mo_smile=-.4); I(39.3,aLx=-2.2,aRx=2.2,aLy=3.6,aRy=3.6,brow=.8,mo_smile=-.6)
+# "Kabayan kaget: Lho belum sampai? Dasar nangka tidak tahu jalan!"
+pose(39.45,**rest(eo=1.3,brow_lift=1,mo_open=.9,mo_smile=-.3,aLx=-1.9,aRx=1.9,aLy=5.0,aRy=5.0)); pose(40.4,**rest(eo=1.3,brow_lift=1,mo_smile=-.3,aRx=.7,aRy=5.5,fR=1,look=.9))
+for j in range(5): pose(40.6+j*.2,**rest(eo=1,mo_smile=-.4,aRx=.55+(j%2)*.3,aRy=5.5,fR=1,look=.9))
+pose(41.7,**rest(brow=.9,mo_smile=-.7,aRx=2.7,aRy=4.1,fR=1,look=1)); pose(42.7,**rest(brow=.9,mo_smile=-.7,aRx=2.7,aRy=4.1,fR=1,look=1))
+pose(43.1,**rest(brow=1,mo_smile=-.7,aLx=-1.6,aRx=1.6,aLy=2.2,aRy=2.2)); pose(43.9,**rest(brow=.8,mo_smile=-.5))
+# "Astaga... Ibunya cuma bisa tepuk jidat"
+for j,v in enumerate((12,-12,12,-12,0)): I(44.3+j*.45,eo=.3,mo_smile=-.6,tilt=v,brow=.3,aRx=1.1,aRy=3.0,aLx=-1.1,aLy=3.0)
+# "Plakk.. Hahaha"
+pose(47.8,**rest(mo_smile=.5)); pose(48.2,**rest(eo=0,mo_smile=1,mo_open=1,aLx=-.5,aRx=.5,aLy=2.6,aRy=2.6,fL=1,fR=1)); pose(50.6,**rest(eo=0,mo_smile=1,mo_open=1,aLx=-.5,aRx=.5,aLy=2.6,aRy=2.6,fL=1,fR=1,tilt=8))
+def hopf(t,f):
+    h=crouch(f)
+    if 30.95<t<31.8: h-=.9*math.sin(math.pi*(t-30.95)/.85)
+    if 39.4<t<39.85: h+=1.3*math.sin(math.pi*(t-39.4)/.45)
+    if 43.0<t<43.8: h+=.45*abs(math.sin((t-43.0)*12))
+    if t>48.2: h+=.35*abs(math.sin((t-48.2)*11))
+    return h
+for f in range(int(50.6*24)): kab.key(f,hop=hopf(f/24,f))
+kab,ibu=rig["kab"],rig["ibu"]
 wv=wave.open(os.path.join(HERE,"audio/kabayan.wav")); sr=wv.getframerate(); au=np.frombuffer(wv.readframes(wv.getnframes()),np.int16).astype(float)
 rms=np.array([np.sqrt(np.mean(au[int(i*sr/FPS):int((i+1)*sr/FPS)]**2)+1) if int(i*sr/FPS)<len(au) else 0 for i in range(N)])
 op=np.clip((rms-np.percentile(rms,95)*.08)/(np.percentile(rms,95)*.92),0,1)
@@ -378,12 +467,18 @@ for c,n in ((kab,"kab"),(ibu,"ibu")):
 for i,w in enumerate(warga): w.key(0,aLx=-1.1,aRx=1.1,aLy=3,aRy=3,eo=1,mo_smile=.7)
 frames=list(range(N))
 for c in [kab,ibu]+warga: c.solve(frames)
+for n,t_ in T.items():
+    for f in range(N):
+        o=float(op[f]) if any(a<=f/FPS<=b for a,b in TALK[n]) else 0
+        t_.talk[f]=dict(o=o,w=.5,t=.5 if o>.15 else 0,acc=0)
+    t_.solve(frames)
 t_all=np.arange(N)/FPS
 def track(keys): k=np.array(keys,float); return np.stack([np.interp(t_all,k[:,0],k[:,i]) for i in range(1,k.shape[1])],1)
-KP=track([(0,.2,.95),(6.9,.2,.95),(7.5,-.3,.35),(9.8,-.3,.35),(13,3.0,.4),(16.2,3.9,.4),(17.3,7.0,.7),(21.5,7.0,.7),(23.7,12,4.7),(34.55,12,4.7),(34.6,1.7,.3),(35.55,.2,.6),(35.9,.2,.95),(36.6,.2,.95),(37.2,-.5,.35),(50.6,-.5,.35)])
-IP=track([(0,.4,2.3),(5.2,.4,2.3),(6.7,.75,.75),(9.8,.75,.75),(36.55,1.9,.6),(36.6,1.9,.6),(38,.6,.35),(50.6,.6,.35)])
+KP=track([(0,.43,2.4),(6.9,.43,2.4),(7.5,.2,1.75),(9.8,.2,1.75),(10.6,2.35,1.75),(11.4,2.5,.55),(13,2.9,.4),(16.2,4.0,.4),(17.3,7.0,.7),(24.9,7.0,.7),(26.4,12,4.7),(32.85,12,4.7),(32.9,4.4,.3),(34.1,2.45,.6),(34.8,2.3,1.75),(35.35,.6,2.0),(35.75,.43,2.4),(36.6,.43,2.4),(37.2,-.2,1.75),(50.6,-.2,1.75)])
+IP=track([(0,.4,3.4),(5.2,.4,3.4),(6.7,1.35,1.9),(9.8,1.35,1.9),(36.55,1.6,3.3),(36.6,1.6,3.3),(38,.8,1.75),(50.6,.8,1.75)])
+KZ=np.interp(t_all,[0,10.6,11.4,32.85,32.9,34.1,34.8,50.6],[TZ,TZ,0,0,0,0,TZ,TZ])
 # lie: 1 = lying on the bale, 0 = standing
-LIE=np.interp(t_all,[0,6.9,7.45,35.55,36.0,36.6,37.15,50.6],[1,1,0,0,1,1,0,0])
+LIE=np.interp(t_all,[0,6.9,7.45,35.4,35.85,36.6,37.15,50.6],[1,1,0,0,1,1,0,0])
 def smoothv(a,s=4):
     k=np.exp(-.5*(np.arange(-3*s,3*s+1)/s)**2); k/=k.sum(); p=np.pad(a,(3*s,3*s),mode="edge"); return np.convolve(p,k,"valid")
 def motion(P,base_yaw):
@@ -391,19 +486,20 @@ def motion(P,base_yaw):
     phase=np.cumsum(sp)*6.2; walk=smoothv(np.clip(sp/.025,0,1),3)
     head=np.clip(np.arctan2(d[:,0],-d[:,1]+1e-9),-1.35,1.35); yaw=np.where(sp>.006,head,base_yaw)
     return walk,phase,smoothv(yaw,4)
-kyaw=np.interp(t_all,[0,7.5,9.8,16,17.4,23.6,26,31,36.6,37.3,50.6],[0,.3,.3,0,.15,0,.55,.55,0,.35,.35])
+kyaw=np.interp(t_all,[0,7.5,9.8,16,17.4,21.3,21.8,23.3,23.8,26.3,26.7,29.2,29.7,30.7,31.1,36.6,37.3,39.5,40.2,43,43.5,50.6],[0,.3,.3,0,.15,.15,.95,.95,0,.3,.55,.55,-.3,-.3,.8,0,.35,.35,.9,.9,.25,0])
 kw_,kph,kyw=motion(KP,kyaw); iw_,iph,iyw=motion(IP,np.full(N,-.4))
 def fruit_pos(t,f):
     k=KP[f]; rot=(0,0,0); sc3=(1,1,1)
-    if t<16.3: p=(7.6,.6,.36)
+    if t<16.3: p=(7.75,.6,.47)
     elif t<21.3:
-        s=t-16.3; p=(k[0]+.6-.65*ease(s/1.2)+(.022*math.sin(t*40) if 1.5<s<3.75 else 0),k[1]-.38,fruit_z(s))
-        q=s-3.95; sq=.22*max(0,1-q/.3) if q>=0 else 0; sc3=(1+sq,1+sq,1-sq)
-    elif t<23.7: p=(k[0]+.75,k[1]-.15,.38); rot=(0,(k[0]-7)*2.4,0)
-    elif t<31.1: p=(12.75,4.9,.38+.015*math.sin(t*3))
-    elif t<31.8: u=(t-31.1)/.7; p=(12.75+.3*u,4.9+1.9*u,.38*(1-u)+.7*math.sin(math.pi*u))
-    elif t<36: p=(13.05+(t-31.8)*1.0,6.8,.03+.04*math.sin(t*5)); rot=(.15*math.sin(t*3),t*.9,0)
-    else: p=(-2.6+max(0,t-47.7)*1.9,6.7,.03+.05*math.sin(t*6)); rot=(0,t*1.3,0)
+        s=t-16.3; p=(k[0]+.75-.8*ease((s-.3)/1.2)+(.022*math.sin(t*40) if 1.5<s<3.75 else 0),k[1]-.42,fruit_z(s)+.05)
+        q=s-3.95; sq=.2*max(0,1-q/.3) if q>=0 else 0; sc3=(1+sq,1+sq,1-sq)
+    elif t<24.9: u=ease((t-21.3)/.5); p=(k[0]-.05+.85*u,k[1]-.42+.2*u,.5)
+    elif t<26.4: p=(k[0]+.8,k[1]-.15+.3*ease((t-24.9)/1.5),.52); rot=(0,(k[0]-7)*2.1,0)
+    elif t<31.2: p=(12.8,4.9,.52+.012*math.sin(t*3))
+    elif t<31.8: u=(t-31.2)/.6; p=(12.8+.25*u,4.9+1.9*u,.52*(1-u)+.6*math.sin(math.pi*u))
+    elif t<36: p=(13.05+(t-31.8)*1.0,6.8,.04+.04*math.sin(t*5)); rot=(.15*math.sin(t*3),t*.9,0)
+    else: p=(-2.6+max(0,t-47.7)*1.9,6.7,.04+.05*math.sin(t*6)); rot=(0,t*1.3,0)
     return Vector(p),rot,sc3
 # camera: follows the subject in one unbroken move
 FO=[];CO=[]
@@ -411,12 +507,18 @@ for f in range(N):
     t=f/FPS; kp=Vector((KP[f,0],KP[f,1],0)); ip=Vector((IP[f,0],IP[f,1],0)); fp=fruit_pos(t,f)[0]; fp=Vector((fp.x,fp.y,0))
     F_=kp.copy()
     F_=F_.lerp((kp+ip)/2,ease((t-5.1)/1.2)*(1-ease((t-9.8)/1.2))+ease((t-36.6)/1.4)*(1-ease((t-49.1)/1.0)))
-    F_=F_.lerp((kp+fp)/2,ease((t-21.3)/1)*(1-ease((t-30.8)/.8)))
+    F_=F_.lerp((kp+fp)/2,ease((t-24.8)/.8)*(1-ease((t-30.8)/.8)))
+    F_=F_.lerp(Vector((kp.x+1.0,2.2,0)),ease((t-21.4)/.7)*(1-ease((t-24.6)/.7)))
+    F_=F_.lerp(Vector(((kp.x+2.2+(t-13)*1.3)/2,.3,0)),ease((t-13)/.5)*(1-ease((t-15.8)/.5)))
     if 30.8<t<36.6:
-        u=ease((t-30.8)/1.0); F_=kp.lerp(fp,u) if t<33.4 else Vector((13.05+1.6*1.0,6.8,0)).lerp(Vector((.2,.9,0)),ease((t-33.4)/2.6))
+        if t<32.9: F_=kp.lerp(fp,.6*ease((t-30.8)/1.0))
+        elif t<33.6: F_=Vector((13.0,5.9,0)).lerp(Vector((4.0,.5,0)),ease((t-32.9)/.7))
+        else: F_=kp
     F_=F_.lerp(Vector((-.2,3.0,0)),ease((t-48.9)/1.5))
+    F_.z=KZ[min(f,N-1)] if not 21.3<t<32.9 else 0
+    if t>48.9: F_.z*=1-ease((t-48.9)/1.5)
     FO.append(F_)
-CK=track([(0,-1.3,-3.6,1.5,.8),(4.8,.3,-4.0,1.7,.9),(7.5,.2,-4.8,1.7,1.0),(9.8,-.2,-4.6,1.6,1.0),(11.5,1.5,-4.0,1.5,.95),(14.5,.9,-2.9,.75,.6),(16.6,-1.4,-3.8,1.5,1.0),(18.5,.4,-4.1,1.4,.9),(21.3,.6,-3.8,1.5,.9),(23,-1.8,-4.8,2.3,.9),(26.5,-.9,-4.0,1.8,.9),(29.5,.9,-3.8,1.7,.9),(31.6,-.6,-4.6,2.4,.4),(33.4,-1,-5,3,.3),(34.7,0,-9,6,.6),(36.6,.9,-4.2,1.8,.9),(39.5,-.5,-4.0,1.6,1.1),(43.5,.5,-3.5,1.6,1.15),(47.7,.2,-3.8,1.7,1.2),(49.1,.3,-5.4,2.6,1.1),(50.6,.8,-9,5,.6)])
+CK=track([(0,.6,-8.5,3.8,.8),(2.0,-.3,-5.2,2.2,.8),(4.6,-1.0,-3.3,1.5,.8),(5.6,.2,-4.4,1.7,.95),(7.5,.2,-4.8,1.7,1.0),(9.8,-.2,-4.6,1.6,1.0),(11.5,1.5,-4.0,1.5,.95),(14.5,.9,-2.9,.75,.6),(16.6,-1.4,-3.8,1.5,1.0),(18.5,.4,-4.1,1.4,.9),(21.3,.6,-3.8,1.5,.9),(23,-1.8,-4.8,2.3,.9),(26.5,-.9,-4.0,1.8,.9),(29.5,.9,-3.8,1.7,.9),(31.6,-.6,-4.6,2.4,.5),(33.3,-1,-5.6,3,.6),(34.6,-.8,-4.6,1.8,.9),(36.6,.9,-4.2,1.8,.9),(39.5,-.5,-4.0,1.6,1.1),(43.5,.5,-3.5,1.6,1.15),(47.7,.2,-3.8,1.7,1.2),(49.1,.3,-5.4,2.6,1.1),(50.6,.8,-9,5,.6)])
 FX=np.stack([smoothv(np.array([v[i] for v in FO]),7) for i in range(3)],1)
 CK=np.stack([smoothv(CK[:,i],6) for i in range(4)],1)
 cam=bpy.data.cameras.new("c"); cam.lens=36; cam.sensor_fit="VERTICAL"; cam.sensor_height=36; cam.dof.use_dof=True; cam.dof.aperture_fstop=2.2
@@ -431,23 +533,32 @@ def scene_at(f):
     pos+=Vector((.015*math.sin(t*1.6)+shake,0,.012*math.sin(t*2.2)))
     co.location=pos; co.rotation_euler=(aim-pos).to_track_quat("-Z","Y").to_euler(); cam.dof.focus_distance=(aim-pos).length
     face=co.rotation_euler
-    k=KP[f]; L_=ease(LIE[f]); kz=.66*L_
+    k=KP[f]; L_=ease(LIE[f]); kz=KZ[f]+.66*L_
     kx=k[0]+(.62*L_ if L_>0 else 0)
     kab.pose(f,(kx,k[1],kz),kyw[f]*(1-L_),kw_[f],kph[f],-math.pi/2*L_)
     iv=5.1<=t<9.8 or t>=36.6
-    ibu.pose(f,(IP[f,0],IP[f,1],0) if iv else (-300,0,0),iyw[f],iw_[f],iph[f])
+    ibu.pose(f,(IP[f,0],IP[f,1],TZ) if iv else (-300,0,0),iyw[f],iw_[f],iph[f])
     for n,w in enumerate(warga):
-        x=(-7+t*.33) if n==0 else (19-t*.22); y=9.6 if n==0 else 9.2
-        w.pose(f,(x,y,0),1.35 if n==0 else -1.35,1.0,t*5.5+n)
+        if n==0 and t<9.8:
+            w.pose(f,(2.0+.25*math.sin(t*1.3),.9,0),-.6+.25*math.sin(t*3.5),0,0)
+            broom.location=(1.55+.25*math.sin(t*1.3)+.18*math.sin(t*3.5),.55,.14); broom.rotation_euler=(-.35,.45,0)
+        else: w.pose(f,((-7+t*.33) if n==0 else (19-t*.22),9.6 if n==0 else 9.2,0),1.35 if n==0 else -1.35,1.0,t*5.5+n)
+    hide(broom,t>=9.8)
+    for n,o in enumerate(notes):
+        p=(t*.6+n/3)%1; o.location=(KP[f,0]-.35-.3*p,KP[f,1]-.1,KZ[f]+1.6+.8*p); o.rotation_euler=co.rotation_euler; o.hide_render=not 33.2<=t<35.4
+    haha.location=(KP[f,0]-.05,KP[f,1]-.2,KZ[f]+2.1+.05*math.sin(t*14)); haha.rotation_euler=co.rotation_euler; haha.hide_render=t<48.35
+    if F:
+        for n,c_ in (('kab',kab),('ibu',ibu)): c_.tx.image=img(F[(n,f)])
+        for w in warga: w.tx.image=img(F[('kab',1152)])
     fp,rot,sc3=fruit_pos(t,f); fruit.location=fp; fruit.rotation_euler=rot; fruit.scale=sc3
-    snail.location=Vector((2.6+(t-13)*.62,.0,.03)) if 13<=t<16.3 else Vector((0,0,-9)); hide(snail,not 13<=t<16.3)
+    snail.location=Vector((2.1+(t-13)*1.3,-.05,.03)) if 13<=t<16.3 else Vector((0,0,-9)); hide(snail,not 13<=t<16.3)
     on=23.55<=t<26.2; bulb.location=(k[0]+.05,k[1],2.15+.05*math.sin(t*5)); s_=ease((t-23.55)/.25) if on else 0; bulb.scale=(s_,)*3; hide(bulb,not on)
     for n,o in enumerate(zz):
         show=t<6.9 or 35.9<=t<36.6; p=(t*.55+n/3)%1
-        o.location=(k[0]-.2+.3*p,k[1]-.15,1.05+.85*p); o.rotation_euler=face; o.scale=(1-p*.3,)*3; o.hide_render=not show
-    bang.location=(k[0]-.3,k[1],2.1+.06*math.sin(t*25)); bang.rotation_euler=face; bang.hide_render=not(7.0<t<8.7)
-    ask.location=(IP[f,0]+.25,IP[f,1],2.1+.05*math.sin(t*8)); ask.rotation_euler=face; ask.hide_render=not(37.9<t<39.2)
-    hit=47.83<=t<49.1; plak.location=(IP[f,0]-.3,IP[f,1]-.3,2.15); s_=1+.5*max(0,1-(t-47.85)*5) if hit else 0; plak.scale=(s_,)*3; plak.rotation_euler=face; plak.hide_render=not hit
+        o.location=(k[0]-.2+.3*p,k[1]-.15,KZ[f]+1.05+.85*p); o.rotation_euler=face; o.scale=(1-p*.3,)*3; o.hide_render=not show
+    bang.location=(k[0]-.3,k[1],KZ[f]+2.1+.06*math.sin(t*25)); bang.rotation_euler=face; bang.hide_render=not(7.0<t<8.7)
+    ask.location=(IP[f,0]+.25,IP[f,1],TZ+2.1+.05*math.sin(t*8)); ask.rotation_euler=face; ask.hide_render=not(37.9<t<39.2)
+    hit=47.83<=t<49.1; plak.location=(IP[f,0]-.3,IP[f,1]-.3,TZ+2.15); s_=1+.5*max(0,1-(t-47.85)*5) if hit else 0; plak.scale=(s_,)*3; plak.rotation_euler=face; plak.hide_render=not hit
     for n,o in enumerate(splash):
         q=t-31.75; a=n*2.4; live=0<q<.8
         o.location=Vector((13.05+math.cos(a)*q*(.4+n%4*.15),6.8+math.sin(a)*q*.4,.05+q*(1.6+n%3*.5)-3.2*q*q)) if live else Vector((0,0,-9)); o.hide_render=not live
@@ -466,5 +577,10 @@ sc.view_settings.view_transform="AgX"; sc.view_settings.look="AgX - Medium High 
 os.makedirs(OUT,exist_ok=True)
 if SEL.startswith("f:"): todo=[int(x) for x in SEL[2:].split(",")]
 else: i_,n_=map(int,SEL.split("/")); todo=list(range(0,N,2))[i_::n_]
+F=TR.paint_faces([T["kab"],T["ibu"]],sorted(set(todo)|{1152}),python=sys.executable)
+_imgs={}
+def img(p):
+    if p not in _imgs: _imgs[p]=bpy.data.images.load(p)
+    return _imgs[p]
 for f in todo:
     scene_at(f); sc.render.filepath=os.path.join(OUT,"f%05d.png"%(f//2)); bpy.ops.render.render(write_still=True); print("frame",f,flush=True)
