@@ -456,11 +456,13 @@ def hopf(t,f):
     if t>48.2: h+=.35*abs(math.sin((t-48.2)*11))
     return h
 for f in range(int(50.6*24)): kab.key(f,hop=hopf(f/24,f))
+kab.key(6.95*24,eo=0,mo_smile=.4,mo_open=0,aLx=-1.1,aRx=1.3,aLy=3.0,aRy=3.0); kab.key(7.55*24,eo=0,mo_smile=.4,mo_open=0,aLx=-1.1,aRx=1.3,aLy=3.0,aRy=3.0)
+kab.key(7.75*24,eo=1.3,mo_smile=-.4,mo_open=.8,brow_lift=1,aLx=-1.6,aRx=1.8,aLy=4.6,aRy=4.6)
 kab,ibu=rig["kab"],rig["ibu"]
 wv=wave.open(os.path.join(HERE,"audio/kabayan.wav")); sr=wv.getframerate(); au=np.frombuffer(wv.readframes(wv.getnframes()),np.int16).astype(float)
 rms=np.array([np.sqrt(np.mean(au[int(i*sr/FPS):int((i+1)*sr/FPS)]**2)+1) if int(i*sr/FPS)<len(au) else 0 for i in range(N)])
 op=np.clip((rms-np.percentile(rms,95)*.08)/(np.percentile(rms,95)*.92),0,1)
-TALK={"kab":[(19.9,21.0),(26.4,30.7),(40.3,43.9),(48.35,48.9)],"ibu":[(6.9,9.6),(37.8,38.9)]}
+TALK={"kab":[(20.0,20.8),(26.4,30.7),(40.3,43.9),(48.35,48.9)],"ibu":[(7.6,9.6),(38.1,38.9)]}
 for c,n in ((kab,"kab"),(ibu,"ibu")):
     for f in range(N):
         if any(a<=f/FPS<=b for a,b in TALK[n]): c.talk[f]=float(op[f])
@@ -474,11 +476,11 @@ for n,t_ in T.items():
     t_.solve(frames)
 t_all=np.arange(N)/FPS
 def track(keys): k=np.array(keys,float); return np.stack([np.interp(t_all,k[:,0],k[:,i]) for i in range(1,k.shape[1])],1)
-KP=track([(0,.43,2.4),(6.9,.43,2.4),(7.5,.2,1.75),(9.8,.2,1.75),(10.6,2.35,1.75),(11.4,2.5,.55),(13,2.9,.4),(16.2,4.0,.4),(17.3,7.0,.7),(24.9,7.0,.7),(26.4,12,4.7),(32.85,12,4.7),(32.9,4.4,.3),(34.1,2.45,.6),(34.8,2.3,1.75),(35.35,.6,2.0),(35.75,.43,2.4),(36.6,.43,2.4),(37.2,-.2,1.75),(50.6,-.2,1.75)])
+KP=track([(0,.43,2.4),(7.6,.43,2.4),(8.2,.2,1.75),(9.8,.2,1.75),(10.6,2.35,1.75),(11.4,2.5,.55),(13,2.9,.4),(16.2,4.0,.4),(17.3,7.0,.7),(24.9,7.0,.7),(26.4,12,4.7),(32.85,12,4.7),(32.9,4.4,.3),(34.1,2.45,.6),(34.8,2.3,1.75),(35.35,.6,2.0),(35.75,.43,2.4),(36.6,.43,2.4),(37.2,-.2,1.75),(50.6,-.2,1.75)])
 IP=track([(0,.4,3.4),(5.2,.4,3.4),(6.7,1.35,1.9),(9.8,1.35,1.9),(36.55,1.6,3.3),(36.6,1.6,3.3),(38,.8,1.75),(50.6,.8,1.75)])
 KZ=np.interp(t_all,[0,10.6,11.4,32.85,32.9,34.1,34.8,50.6],[TZ,TZ,0,0,0,0,TZ,TZ])
 # lie: 1 = lying on the bale, 0 = standing
-LIE=np.interp(t_all,[0,6.9,7.45,35.4,35.85,36.6,37.15,50.6],[1,1,0,0,1,1,0,0])
+LIE=np.interp(t_all,[0,7.6,8.15,35.4,35.85,36.6,37.15,50.6],[1,1,0,0,1,1,0,0])
 def smoothv(a,s=4):
     k=np.exp(-.5*(np.arange(-3*s,3*s+1)/s)**2); k/=k.sum(); p=np.pad(a,(3*s,3*s),mode="edge"); return np.convolve(p,k,"valid")
 def motion(P,base_yaw):
@@ -554,9 +556,9 @@ def scene_at(f):
     snail.location=Vector((2.1+(t-13)*1.3,-.05,.03)) if 13<=t<16.3 else Vector((0,0,-9)); hide(snail,not 13<=t<16.3)
     on=23.55<=t<26.2; bulb.location=(k[0]+.05,k[1],2.15+.05*math.sin(t*5)); s_=ease((t-23.55)/.25) if on else 0; bulb.scale=(s_,)*3; hide(bulb,not on)
     for n,o in enumerate(zz):
-        show=t<6.9 or 35.9<=t<36.6; p=(t*.55+n/3)%1
+        show=t<7.6 or 35.9<=t<36.6; p=(t*.55+n/3)%1
         o.location=(k[0]-.2+.3*p,k[1]-.15,KZ[f]+1.05+.85*p); o.rotation_euler=face; o.scale=(1-p*.3,)*3; o.hide_render=not show
-    bang.location=(k[0]-.3,k[1],KZ[f]+2.1+.06*math.sin(t*25)); bang.rotation_euler=face; bang.hide_render=not(7.0<t<8.7)
+    bang.location=(k[0]-.3,k[1],KZ[f]+2.1+.06*math.sin(t*25)); bang.rotation_euler=face; bang.hide_render=not(7.65<t<9.3)
     ask.location=(IP[f,0]+.25,IP[f,1],TZ+2.1+.05*math.sin(t*8)); ask.rotation_euler=face; ask.hide_render=not(37.9<t<39.2)
     hit=47.83<=t<49.1; plak.location=(IP[f,0]-.3,IP[f,1]-.3,TZ+2.15); s_=1+.5*max(0,1-(t-47.85)*5) if hit else 0; plak.scale=(s_,)*3; plak.rotation_euler=face; plak.hide_render=not hit
     for n,o in enumerate(splash):

@@ -27,7 +27,7 @@ def plak(at): put(at,noise(.16,2)*env(.16,.001,4),.8); put(at,tone(.12,190,80)*e
 for t in (.3,2.0,3.7,33.9,35.4): snore(t)
 for t in (.8,4.4,9.9,13.4,21.6,33.4,49.2): chirp(t)
 for t in (5.4,12.2,37.0): cluck(t)
-boing(6.95); whoosh(5.05)
+boing(7.62); whoosh(5.05)
 for t in np.arange(9.9,13.0,.5): step(t)
 for t in np.arange(13.2,16.0,.62): step(t)
 put(13.6,tone(1.9,500,700,40)*env(1.9,.2,.6),.035)   # snail squeak
