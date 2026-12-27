@@ -19,3 +19,5 @@ Model 3D dari Poly Haven, lisensi CC0 1.0 (https://polyhaven.com/license):
 - calathea_orbifolia_01
 - pachira_aquatica_01
 - anthurium_botany_01
+- island_tree_02
+- tree_stump_01
