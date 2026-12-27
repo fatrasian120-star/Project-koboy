@@ -1,0 +1,21 @@
+Model 3D dari Poly Haven, lisensi CC0 1.0 (https://polyhaven.com/license):
+- grass_medium_01
+- grass_medium_02
+- grass_bermuda_01
+- shrub_01
+- shrub_02
+- shrub_03
+- shrub_04
+- shrub_sorrel_01
+- fern_02
+- periwinkle_plant
+- nettle_plant
+- celandine_01
+- dandelion_01
+- weed_plant_02
+- rock_moss_set_01
+- wooden_bucket_01
+- potted_plant_01
+- calathea_orbifolia_01
+- pachira_aquatica_01
+- anthurium_botany_01
