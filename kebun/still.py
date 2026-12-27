@@ -21,12 +21,27 @@ def ball(c,r,m,sq=(1,1,1),parent=None,sub=3,j=0):
 def IMG(n,data=False): return bpy.data.images.load(os.path.join(HERE,"tex",n),check_existing=not data)
 exec(cut("def photo(","W=lambda n,c:"))
 P=lambda n,t,s,c,g=1.0,b=.8: photo(n,t+"_color.jpg",t+"_color.jpg",s,c,.8,b,gain=g)
-soil=P("soil","soil",.6,"#ffb890",1.5); roof=P("roof","roof",.8,"#ffa070",3.2,1); wood=P("wood","wood",1.0,"#e0b080",2.6); brick=P("brick","brick",.9,"#ffffff",1.1); lawn=P("lawn","grass",.45,"#d8ff90",1.35)
+soil=P("soil","soil",.6,"#e0a070",1.25); roof=P("roof","roof",.8,"#ffa070",3.2,1); wood=P("wood","wood",1.0,"#e0b080",2.6); brick=P("brick","brick",.9,"#ffffff",1.1); lawn=P("lawn","grass",.45,"#d8ff90",1.35)
 plaster=mat("pl","#f3e6c4","#e8d6ae",3,.85); plaster2=mat("pl2","#f6f2ea","#e6ddd0",3,.85); green=mat("gr","#2f8a50","#27764a",6,.5); glass=mat("gl","#30506a",rough=.08)
 bamboo=mat("bm","#d9b45c","#a9842e",14,.45); white=mat("wht","#fbf7ee",rough=.4); dark=mat("dk","#2a1810"); yellow=mat("ylw","#ffc400","#ff9a00",20,.5); orange=mat("or","#ff6a00","#e84a00",20,.5)
 thatch=mat("th","#c49a4c","#8a6a32",11); wm=[wood,wood,wood]
 leafs=[mat("lf%d"%i,a,b,5,.45) for i,(a,b) in enumerate((("#2f8a1c","#5cb82a"),("#3c9a20","#86cc34"),("#227018","#48a024")))]
 water=mat("wa","#4a7a40",rough=.04)
+# ---- real CC0 models (Poly Haven) as instance libraries
+def lib(name):
+    old=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(HERE,"assets",name,name+".gltf"))
+    new=[o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); out=[]
+    for o in new:
+        if o.type!="MESH": continue
+        me=o.data.copy(); me.transform(o.matrix_world)
+        xs=[v.co.x for v in me.vertices]; ys=[v.co.y for v in me.vertices]; zs=[v.co.z for v in me.vertices]
+        me.transform(Matrix.Translation((-(min(xs)+max(xs))/2,-(min(ys)+max(ys))/2,-min(zs)))); out.append((me,max(zs)-min(zs)))
+    for o in new: bpy.data.objects.remove(o)
+    return out
+def put(L,x,y,h=None,s=1.0,z=0.0):
+    me,mh=random.choice(L); return inst(me,(x,y,z),s if h is None else h/mh)
+G1=lib("grass_medium_01"); G2=lib("grass_medium_02"); GB=lib("grass_bermuda_01"); S2=lib("shrub_02"); S3=lib("shrub_03"); FE=lib("fern_02"); CA=lib("calathea_orbifolia_01")
+PE=lib("periwinkle_plant"); CE=lib("celandine_01"); NE=lib("nettle_plant"); PA=lib("pachira_aquatica_01"); TREE=lib("island_tree_02"); WE=lib("weed_plant_02"); BK=lib("wooden_bucket_01"); PT=lib("potted_plant_01"); SR=lib("shrub_sorrel_01")
 # ---- ground
 def quad(x0,x1,y0,y1,z,m): obj("q",[(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)],[(0,1,2,3)],m)
 quad(-30,30,-12,9,0,soil); quad(-60,60,9,120,-.05,water); quad(-30,-4.6,-2,9,.004,lawn); quad(4.6,30,-2,9,.004,lawn)
@@ -39,9 +54,17 @@ def clump(m,n,h0,h1,sp,w):
 def inst(me,p,s=1.0):
     o=bpy.data.objects.new("i",me); col.objects.link(o); o.location=p; o.scale=(s,)*3; o.rotation_euler.z=random.random()*6.28; return o
 tuft=[clump(leafs[i%3],18,.07,.2,.06,.008) for i in range(9)]; rice=[clump(leafs[1],26,.3,.6,.09,.012) for _ in range(4)]
-for _ in range(2400):
-    x=random.uniform(-9,9); y=random.uniform(-6,9)
-    if (abs(x)>2.6 and y>-1) or random.random()<.07: inst(random.choice(tuft),(x,y,0),random.uniform(.5,1.2))
+def pathd(x,y): return abs(x-.12*math.sin(y*.8))-(.75+.25*noise.noise(Vector((x*2,y*2,0))))
+n_=0
+while n_<4200:
+    x=random.gauss(0,2.8); y=random.uniform(-4.2,9)
+    d=pathd(x,y)
+    if d<0 and random.random()<.985: continue
+    n_+=1
+    if d<.35 or y<-1.6: put(GB,x,y,s=random.uniform(1.0,2.2))
+    else: put(G2 if random.random()<.5 else G1,x,y,s=random.uniform(.55,1.15))
+for _ in range(260):
+    x=random.choice((-1,1))*random.uniform(2.6,9); y=random.uniform(-1,9); put(WE if random.random()<.6 else SR,x,y,s=random.uniform(1,2))
 for i in range(130):
     for j in range(62):
         x=-26+i*.4+random.uniform(-.07,.07); y=9.4+j*.55+random.uniform(-.07,.07)
@@ -98,8 +121,12 @@ def crown(x,y,z,r):
         for _ in range(70):
             d=Vector((random.gauss(0,1),random.gauss(0,1),random.gauss(0,1))).normalized()
             inst(tuft[random.randrange(9)],Vector(p)+d*r*.5,.8).rotation_euler=d.to_track_quat("Z","Y").to_euler()
-for x in range(-30,31,3): crown(x+random.uniform(-1,1),44+random.uniform(-2,2),random.uniform(1,2),random.uniform(1.2,2))
-crown(-5.6,3.9,1.5,.85); crown(6.4,3.2,1.3,.8)
+for x in range(-30,31,4): put(TREE,x+random.uniform(-1.5,1.5),43+random.uniform(-3,3),h=random.uniform(3.5,5.5))
+for x,y,h in ((-6.2,7.2,4.2),(6.8,8.4,4.6),(-10,5,3.6),(11,6,4)): put(TREE,x,y,h=h)
+for _ in range(46):
+    x=random.choice((-1,1))*random.uniform(1.9,8); y=random.uniform(3.6,8.5) if abs(x)<5 else random.uniform(0,8.5); put(S2,x,y,h=random.uniform(.5,1.2))
+for x,y in ((-2.3,3.3),(2.5,4.3),(-4.4,2.9),(4.9,3.8),(-1.9,4.8),(1.8,5.2)): put(PA,x,y,h=random.uniform(1.0,1.5))
+for _ in range(30): put(FE,random.choice((-1,1))*random.uniform(2.2,4.5),random.uniform(-.8,3),s=random.uniform(.7,1.1))
 hill=mat("hl","#4f8a78","#6aa68a",.08,.9)
 for x,r,h in ((-35,26,11),(12,34,16),(48,24,9)): ball((x,110,-1),r,hill,(1.4,1,h/r),j=.12,sub=5)
 def banana(x,y,s):
@@ -115,19 +142,12 @@ banana(-3.4,2.4,.95); banana(4.0,2.8,1.05)
 # ---- chili beds bordered by marigolds
 chili=mat("cb","#e8180c",rough=.2)
 def plant(x,y,s):
-    tube((x,y,0),(x,y,.42*s),.022*s,.012*s,leafs[2],6)
-    for _ in range(46):
-        p=Vector((x+random.gauss(0,.11*s),y+random.gauss(0,.11*s),random.uniform(.16,.6)*s)); a=random.random()*6.28; u=Vector((math.cos(a),math.sin(a),random.uniform(-.4,.4)))*.085*s; w=Vector((-u.y,u.x,0))*.45
-        obj("l",[p+u,p+w,p-u,p-w],[(0,1,2,3)],leafs[random.randrange(3)])
-    for _ in range(6):
-        p=(x+random.gauss(0,.1*s),y-.1*s+random.gauss(0,.05),random.uniform(.18,.42)*s); tube(p,(p[0]+.02,p[1],p[2]-.11*s),.018*s,.003,chili,8)
+    put(CA if random.random()<.5 else NE,x,y,h=.55*s)
+    for _ in range(7):
+        p=(x+random.gauss(0,.06),y-.08+random.gauss(0,.04),random.uniform(.15,.4)*s); tube(p,(p[0]+.02,p[1],p[2]-.1*s),.016*s,.003,chili,8)
 def marigold(x,y,s):
-    tube((x,y,0),(x,y,.16*s),.01,.008,leafs[0],5)
-    for _ in range(7): p=(x+random.gauss(0,.05),y+random.gauss(0,.05),.1*s+random.random()*.05); inst(tuft[0],(p[0],p[1],.02),.6*s)
-    for _ in range(3):
-        c=(x+random.uniform(-.07,.07),y+random.uniform(-.07,.07),random.uniform(.16,.25)*s); m=yellow if random.random()<.6 else orange
-        ball(c,.042*s,m,(1,1,.6),sub=2)
-        for j in range(11): a=j*.571; ball((c[0]+math.cos(a)*.045*s,c[1]+math.sin(a)*.045*s,c[2]-.008),.022*s,m,(1.2,1.2,.45),sub=1)
+    put(PE,x,y,h=.4*s)
+    if random.random()<.5: put(CE,x+random.uniform(-.08,.08),y-.08,s=1.0)
 for bx0 in (-2.55,1.15):
     box((bx0+.7,.9,.05),(1.7,3.4,.1),soil)
     for i in range(3):
@@ -139,11 +159,8 @@ for i in range(3): marigold(-.75+i*.17,-.55+random.uniform(-.05,.05),1.1)
 box((.95,-.35,.45),(.05,.05,.9),bamboo); box((.95,-.38,.82),(.78,.04,.34),wood)
 cu=bpy.data.curves.new("t","FONT"); cu.body="BUNGA\nJUGA DITANAM?"; cu.size=.093; cu.align_x="CENTER"; cu.align_y="CENTER"; cu.extrude=.004; cu.materials.append(white)
 t=bpy.data.objects.new("t",cu); col.objects.link(t); t.location=(.95,-.41,.82); t.rotation_euler=(math.pi/2,0,0)
-tube((-1.05,-1.0,0),(-1.05,-1.0,.24),.14,.17,mat("pot","#b4542e",rough=.6),20)
-for i in range(5): marigold(-1.05+random.uniform(-.09,.09),-1.0+random.uniform(-.09,.09),1.0)
-stone=mat("st","#8a5a42","#c49070",9,.8)
-for _ in range(700):
-    x=random.gauss(0,1.6); y=random.uniform(-4,5); r=random.uniform(.008,.028); ball((x,y,r*.3),r,stone,(1,1,.6),sub=1)
+put(PT,-1.25,-.9,h=.55); put(BK,.95,-1.15,h=.34)
+for _ in range(34): put(CA if random.random()<.3 else FE,random.choice((-1,1))*random.uniform(1.25,1.9),random.uniform(-3.2,-1.4),s=random.uniform(.5,.9))
 # ---- characters: kit faces on our 3D rig
 ew=white
 i=k.index("# ================= 3D RIGGED CHARACTERS"); seg=k[i:k.index("import toonparts as TP",i)]; exec(seg.replace("md.thickness=.012","md.thickness=.02"))
@@ -154,14 +171,29 @@ def face(n,role,**kw):
     old=set(col.objects); t_=TR.Toon(n,role,1.7,_key,_cam,seed=3,root=lambda f: Vector((0,0,0)))
     for o in set(col.objects)-old: o.hide_render=True
     t_.key(1,**kw); t_.solve([1]); return TR.paint_faces([t_],[1],python=sys.executable)[(n,1)]
+def egg(c,shirt,pants):
+    import bmesh
+    bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=5,radius=1)
+    for v in bm.verts:
+        z=v.co.z; k=1.0-.2*max(0,z)**1.5+.04*max(0,-z); v.co=Vector((v.co.x*.33*k,v.co.y*.27*k,z*.39))
+    me=bpy.data.meshes.new("egg"); bm.to_mesh(me); bm.free(); me.materials.append(shirt); me.materials.append(pants); me.materials.append(ink)
+    for p in me.polygons: p.use_smooth=True; p.material_index=1 if p.center.z<-.1 else 0
+    o=bpy.data.objects.new("egg",me); col.objects.link(o); o.parent=c.torso; o.location=(0,0,.11)
+    md=o.modifiers.new("ink","SOLIDIFY"); md.thickness=.018; md.offset=1; md.use_flip_normals=True; md.material_offset=2; md.use_rim=False
+    return o
 def person(shirt,pants,head,who,pos,yaw,arms,scale,**expr):
     c=Char(shirt,pants,False,head,0); c.tx.image=bpy.data.images.load(face(who,"kabayan",**expr))
     for kk,v in {**dict(aLx=-1.1,aRx=1.1,aLy=3,aRy=3,eo=1,mo_smile=0),**arms}.items(): c.key(0,**{kk:v})
-    c.solve([0]); c.pose(0,pos,yaw,0,0); c.root.scale=(scale,)*3; c.head.scale=(1.18,)*3; return c
-hero=person(cloth("s1","#2a86d8","#bfe4ff",13),cloth("p1","#1d2c48","#263a5c",5),"peci","hero",(-.22,-1.2,0),.12,dict(aRx=.55,aRy=3.8,fR=1,aLx=-1.2,aLy=2.9),1.12,eo=.6,mo_smile=.6,brow=0)
-pak=person(cloth("s2","#f2e6b0","#4f9a50",9),cloth("p2","#6b3f20","#7a4a28",5),"caping","pak",(.72,.5,0),-.3,dict(aLx=-2.2,aLy=4.1,aRx=.5,aRy=3.0,fL=1,fR=1),1.05,eo=.9,mo_smile=1,mo_open=.8,mo_teeth=1)
-ball((-.11,-1.45,1.04),.08,yellow,(1,1,.6))
-for j in range(11): a=j*.571; ball((-.11+math.cos(a)*.085,-1.45,1.04+math.sin(a)*.06),.042,orange,sub=2)
+    c.solve([0]); c.pose(0,pos,yaw,0,0); c.root.scale=(scale,)*3; c.head.scale=(1.36,)*3
+    for o in list(c.torso.children)+list(c.pelvis.children):
+        if o.type=="MESH" and o.name.split(".")[0] in ("lt","b"): o.hide_render=True
+    egg(c,shirt,pants)
+    for tube_,hand in c.arm: hand.data.materials[0]=white; hand.scale=(1.45,)*3
+    return c
+hero=person(cloth("s1","#2a86d8","#bfe4ff",13),cloth("p1","#1d2c48","#263a5c",5),"peci","hero",(-.22,-1.2,0),.12,dict(aRx=1.0,aRy=3.6,fR=1,aLx=-1.75,aLy=2.7),1.05,eo=.6,mo_smile=.6,brow=0)
+pak=person(cloth("s2","#f2e6b0","#4f9a50",9),cloth("p2","#6b3f20","#7a4a28",5),"caping","pak",(.72,.5,0),-.3,dict(aLx=-2.2,aLy=4.1,aRx=1.75,aRy=2.7,fL=1,fR=1),1.05,eo=.9,mo_smile=1,mo_open=.8,mo_teeth=1)
+ball((.12,-1.52,1.02),.08,yellow,(1,1,.6))
+for j in range(11): a=j*.571; ball((.12+math.cos(a)*.085,-1.52,1.02+math.sin(a)*.06),.042,orange,sub=2)
 # ---- chickens and butterflies
 for x,y in ((1.55,-1.3),(-1.7,-.2)):
     body=mat("ck%d"%int(x*9+40),"#b85a22","#e8a050",9)
@@ -181,9 +213,9 @@ mx=N.new("ShaderNodeMix"); mx.data_type="RGBA"; L(cr.outputs["Color"],mx.inputs[
 def sun(d,en,c,ang):
     l=bpy.data.lights.new("s","SUN"); l.energy=en; l.color=lin(c)[:3]; l.angle=math.radians(ang); o=bpy.data.objects.new("s",l); col.objects.link(o); o.rotation_euler=Vector(d).to_track_quat("Z","Y").to_euler()
 sun((-.55,-.6,.6),4.2,"#ffedcc",1.2); sun((.7,.3,.45),1.6,"#ffd090",3); sun((0,-1,.2),.5,"#cfe0ff",20)
-cam=bpy.data.cameras.new("c"); cam.lens=32; cam.sensor_fit="VERTICAL"; cam.sensor_height=36; cam.dof.use_dof=True; cam.dof.aperture_fstop=1.4
-co=bpy.data.objects.new("c",cam); col.objects.link(co); sc.camera=co; co.location=(0,-5.6,1.75); aim=Vector((0,0,1.35)); co.rotation_euler=(aim-co.location).to_track_quat("-Z","Y").to_euler(); cam.dof.focus_distance=(Vector((0,-1.1,1.1))-co.location).length
+cam=bpy.data.cameras.new("c"); cam.lens=33; cam.sensor_fit="VERTICAL"; cam.sensor_height=36; cam.dof.use_dof=True; cam.dof.aperture_fstop=1.4
+co=bpy.data.objects.new("c",cam); col.objects.link(co); sc.camera=co; co.location=(0,-5.0,1.5); aim=Vector((0,0,1.25)); co.rotation_euler=(aim-co.location).to_track_quat("-Z","Y").to_euler(); cam.dof.focus_distance=(Vector((0,-1.1,1.1))-co.location).length
 sc.render.engine="CYCLES"; c=sc.cycles; c.samples=int(sys.argv[2]); c.use_denoising=True; c.max_bounces=6
 sc.render.resolution_x=1080; sc.render.resolution_y=1920; sc.render.resolution_percentage=int(sys.argv[1])
-sc.view_settings.view_transform="Standard"; sc.view_settings.exposure=-.05
+sc.view_settings.view_transform="Standard"; sc.view_settings.exposure=-.12
 sc.render.filepath=os.path.abspath(sys.argv[3]); bpy.ops.render.render(write_still=True)
