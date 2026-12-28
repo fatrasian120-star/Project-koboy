@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/runner/work/Project-koboy/Project-koboy/fetch_foto.py", line 19, in <module>
+    ii=pg["imageinfo"][0]; m=ii["extmetadata"]; lic=m.get("LicenseShortName",{}).get("value","")
+       ~~^^^^^^^^^^^^^
+KeyError: 'imageinfo'
