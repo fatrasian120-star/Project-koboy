@@ -16,7 +16,8 @@ for cat,qs in Q.items():
         p=dict(action="query",format="json",generator="categorymembers",gcmtitle="Category:"+q,gcmtype="file",gcmlimit=60,prop="imageinfo",iiprop="url|extmetadata|size",iiurlwidth=1280)
         time.sleep(3); d=json.loads(get("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(p)) or b"{}")
         for pg in sorted(d.get("query",{}).get("pages",{}).values(),key=lambda x:x["title"]):
-            ii=pg["imageinfo"][0]; m=ii["extmetadata"]; lic=m.get("LicenseShortName",{}).get("value","")
+            if "imageinfo" not in pg: continue
+            ii=pg["imageinfo"][0]; m=ii.get("extmetadata",{}); lic=m.get("LicenseShortName",{}).get("value","")
             if pg["title"] in seen or n>=16 or not re.match(r"(CC0|Public domain|CC BY \d)",lic) or ii["width"]<1000 or not re.search(r"\.(jpe?g|png)$",pg["title"],re.I): continue
             seen.add(pg["title"])
             if sum(1 for t in seen if t[:12]==pg["title"][:12])>3: continue
