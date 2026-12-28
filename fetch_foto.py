@@ -2,9 +2,8 @@
 import json, os, re, time, urllib.request, urllib.parse
 UA={"User-Agent":"Project-koboy/1.0 (github.com/fatrasian120-star/Project-koboy)"}
 def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=90).read()
-Q={"kelapa":["coconut palm","coconut tree","Cocos nucifera","palm tree sky","pohon kelapa"],
-   "rumah":["house Java","house Indonesia","rumah Jawa","rumah joglo","house tiled roof village","bungalow red tile roof"],
-   "desa":["sawah","rice field Indonesia","kampung Indonesia","desa Indonesia","paddy field coconut"]}
+Q={"griya":["house red tile roof exterior","cottage terracotta roof front","farmhouse tiled roof facade","house Bali village exterior","small house red roof garden","Dutch colonial house Indonesia exterior"],
+   "palem":["coconut tree isolated","Cocos nucifera habit","coconut palm trunk sky","tall coconut palm beach"]}
 os.makedirs("foto",exist_ok=True); info={}
 for cat,qs in Q.items():
     n=0; seen=set()
@@ -21,4 +20,4 @@ for cat,qs in Q.items():
                 info[name]=dict(judul=pg["title"],lisensi=lic,oleh=re.sub("<[^>]+>","",m.get("Artist",{}).get("value",""))[:80],sumber=ii["descriptionurl"]); n+=1
             except Exception as e: print("gagal",e); time.sleep(5)
     print(cat,n)
-json.dump(info,open("foto/kredit.json","w"),indent=1,ensure_ascii=False)
+old=json.load(open("foto/kredit.json")); old.update(info); json.dump(old,open("foto/kredit.json","w"),indent=1,ensure_ascii=False)
