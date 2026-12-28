@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 fetch_foto.py
+      - run: mkdir -p foto && (timeout 900 python3 fetch_foto.py > foto/log.txt 2>&1 || true)
       - run: |
           git config user.name "render-bot"
           git config user.email "render-bot@users.noreply.github.com"
