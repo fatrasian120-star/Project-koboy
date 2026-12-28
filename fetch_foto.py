@@ -2,18 +2,19 @@
 import json, os, re, time, urllib.request, urllib.parse
 UA={"User-Agent":"Project-koboy/1.0 (github.com/fatrasian120-star/Project-koboy)"}
 def get(u): return urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=90).read()
-Q={"griya":["house red tile roof exterior","cottage terracotta roof front","farmhouse tiled roof facade","house Bali village exterior","small house red roof garden","Dutch colonial house Indonesia exterior"],
-   "palem":["coconut tree isolated","Cocos nucifera habit","coconut palm trunk sky","tall coconut palm beach"]}
+Q={"wisma":["Houses in Indonesia","Houses in Central Java","Houses in Bali","Houses in Yogyakarta","Houses in Malaysia","Houses with tiled roofs"],
+   "nyiur":["Cocos nucifera (habit)","Cocos nucifera in Indonesia","Cocos nucifera (trees)","Cocos nucifera in India"]}
 os.makedirs("foto",exist_ok=True); info={}
 for cat,qs in Q.items():
     n=0; seen=set()
     for q in qs:
-        p=dict(action="query",format="json",generator="search",gsrnamespace=6,gsrsearch=q,gsrlimit=50,prop="imageinfo",iiprop="url|extmetadata|size",iiurlwidth=1600)
-        d=json.loads(get("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(p)))
-        for pg in sorted(d.get("query",{}).get("pages",{}).values(),key=lambda x:x.get("index",99)):
+        p=dict(action="query",format="json",generator="categorymembers",gcmtitle="Category:"+q,gcmtype="file",gcmlimit=60,prop="imageinfo",iiprop="url|extmetadata|size",iiurlwidth=1280)
+        time.sleep(3); d=json.loads(get("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(p)))
+        for pg in sorted(d.get("query",{}).get("pages",{}).values(),key=lambda x:x["title"]):
             ii=pg["imageinfo"][0]; m=ii["extmetadata"]; lic=m.get("LicenseShortName",{}).get("value","")
-            if pg["title"] in seen or n>=20 or not re.match(r"(CC0|Public domain|CC BY \d)",lic) or ii["width"]<1000 or not re.search(r"\.(jpe?g|png)$",pg["title"],re.I): continue
+            if pg["title"] in seen or n>=24 or not re.match(r"(CC0|Public domain|CC BY \d)",lic) or ii["width"]<1000 or not re.search(r"\.(jpe?g|png)$",pg["title"],re.I): continue
             seen.add(pg["title"])
+            if sum(1 for t in seen if t[:12]==pg["title"][:12])>3: continue
             try:
                 ext=".png" if pg["title"].lower().endswith("png") else ".jpg"; name=f"{cat}_{n:02d}{ext}"
                 open("foto/"+name,"wb").write(get(ii.get("thumburl",ii["url"]))); time.sleep(1.2)
