@@ -42,7 +42,7 @@ def lib(name):
 def put(L,x,y,h=None,s=1.0,z=0.0):
     me,mh=random.choice(L); return inst(me,(x,y,z),s if h is None else h/mh)
 G1=lib("grass_medium_01"); G2=lib("grass_medium_02"); GB=lib("grass_bermuda_01"); S2=lib("shrub_02"); S3=lib("shrub_03"); FE=lib("fern_02"); CA=lib("calathea_orbifolia_01")
-PE=lib("periwinkle_plant"); CE=lib("celandine_01"); NE=lib("nettle_plant"); PA=lib("pachira_aquatica_01"); TREE=lib("island_tree_02"); WE=lib("weed_plant_02"); BK=lib("wooden_bucket_01"); PT=lib("potted_plant_01"); SR=lib("shrub_sorrel_01")
+PE=lib("periwinkle_plant"); CE=lib("celandine_01"); NE=lib("nettle_plant"); PA=lib("pachira_aquatica_01"); WE=lib("weed_plant_02"); BK=lib("wooden_bucket_01"); PT=lib("potted_plant_01"); SR=lib("shrub_sorrel_01")
 for m in bpy.data.materials:
     if not m.use_nodes: continue
     nt=m.node_tree; b=nt.nodes.get("Principled BSDF")

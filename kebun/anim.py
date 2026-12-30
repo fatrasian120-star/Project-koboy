@@ -243,7 +243,7 @@ def scene_at(f):
     word(W_kok,leaf+V(0,0,.21),31.2<=t<32.3,pop(t,31.2)); word(W_lal,leaf+V(0,0,.21),32.3<=t<33.4,pop(t,32.3)); word(W_taw,leaf+V(0,0,.21),33.4<=t<34.5,pop(t,33.4))
     word(W_mkn,leaf+V(0,0,.2),36.4<=t<38.4,pop(t,36.4))
     word(W_ref,V(.1,-.9,2.55),43.6<=t<49.3,pop(t,43.6)); word(W_panen,V(.35,-1.2,2.16),49.7<=t<52.8,pop(t,49.7)); word(W_q,dp+V(.45,-.2,2.35),60.0<=t,pop(t,60.0))
-sc.render.engine="CYCLES"; c_=sc.cycles; c_.samples=spp; c_.use_denoising=True; c_.max_bounces=6; c_.transparent_max_bounces=24; sc.render.use_persistent_data=True
+sc.render.engine="CYCLES"; c_=sc.cycles; c_.samples=spp; c_.use_denoising=True; c_.max_bounces=3; c_.transparent_max_bounces=8; c_.adaptive_threshold=.08; c_.diffuse_bounces=1; c_.glossy_bounces=1; sc.render.use_persistent_data=True
 sc.render.resolution_x=1080; sc.render.resolution_y=1920; sc.render.resolution_percentage=pct
 os.makedirs(OUT,exist_ok=True)
 if SEL.startswith("f:"): todo=[int(x) for x in SEL[2:].split(",")]
